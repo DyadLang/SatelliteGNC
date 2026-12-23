@@ -1,15 +1,10 @@
 """
-Flight computer: runs one step of the flight software in `flight/` every cycle.
-
-`backend` chooses which copy of the software flies:
-
-- `"julia"`: the Julia source, called directly
-- `"library"`: the compiled shared library, loaded into the simulation
-- `"process"`: the compiled library in its own process, exchanging bytes
+Flight computer: runs one step of the C flight software every cycle. The C is generated
+from the Dyad component `FlightSoftware`, which has the same connectors.
 
 Implemented in `src/flight_computer.jl`.
 """
-external component FlightComputer@[output clk extends Periodic]
+external component FlightComputer@[input clk extends Discrete]
   "Star tracker attitude quaternion"
   tracker = [RealInput@[clk]() for i in 1:4] {
     "Dyad": {
@@ -202,8 +197,6 @@ external component FlightComputer@[output clk extends Periodic]
       "tags": []
     }
   }
-  "Which copy of the flight software to run"
-  structural parameter backend::String = "julia"
 relations
 metadata {
   "Dyad": {

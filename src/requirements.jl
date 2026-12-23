@@ -18,7 +18,7 @@ verify(r::Requirement, flight::FlightRecord) =
 modes(f::FlightRecord) = [x.mode for x in f.telemetry]
 "Cycles spent on station, from the first arrival in HOLD to the end."
 function on_station(f::FlightRecord)
-    first_hold = findfirst(==(GNCFlight.HOLD), modes(f))
+    first_hold = findfirst(==(HOLD), modes(f))
     isnothing(first_hold) ? (1:0) : (first_hold:length(f.time))
 end
 worst(f, cycles) = isempty(cycles) ? Inf : maximum(f, cycles)
@@ -35,7 +35,7 @@ Base.@kwdef struct PointingError <: Requirement
 end
 title(::PointingError) = "Pointing error on station"
 unit(::PointingError) = "deg"
-measure(::PointingError, f) = worst(k -> angle_between(f.cfg.target, f.attitude[k]), on_station(f))
+measure(::PointingError, f) = worst(k -> angle_between(f.target, f.attitude[k]), on_station(f))
 
 Base.@kwdef struct RateError <: Requirement
     limit::Float64 = 0.05
@@ -50,7 +50,7 @@ end
 title(::SlewTracking) = "Distance from the planned path while slewing"
 unit(::SlewTracking) = "deg"
 measure(::SlewTracking, f) = worst(k -> angle_between(f.telemetry[k].q_ref, f.attitude[k]),
-    findall(==(GNCFlight.SLEW), modes(f)))
+    findall(==(SLEW), modes(f)))
 
 Base.@kwdef struct KnowledgeError <: Requirement
     limit::Float64 = 0.02

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <path d="M150 720C300 640 420 640 520 540S720 330 850 290" fill="none" stroke="#2563eb" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="330" cy="650" rx="170" ry="120" fill="none" stroke="#94a3b8" stroke-width="16"/>
+  <ellipse cx="680" cy="380" rx="80" ry="55" fill="none" stroke="#94a3b8" stroke-width="16"/>
+  <path d="M270 430L284 466L320 480L284 494L270 530L256 494L220 480L256 466Z" fill="#f59e0b"/>
+  <path d="M480 630L494 666L530 680L494 694L480 730L466 694L430 680L466 666Z" fill="#f59e0b"/>
+  <path d="M620 470L634 506L670 520L634 534L620 570L606 534L570 520L606 506Z" fill="#f59e0b"/>
+  <path d="M800 170L814 206L850 220L814 234L800 270L786 234L750 220L786 206Z" fill="#f59e0b"/>
+</svg>

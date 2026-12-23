@@ -1,7 +1,7 @@
 # A mission that runs step by step, so that someone can watch it and disturb it.
 
 """
-    LiveMission(; backend = "process")
+    LiveMission()
     LiveMission(simulator)
 
 `GeoMission` advanced one control cycle at a time with `advance!`. Between cycles it can
@@ -15,7 +15,7 @@ mutable struct LiveMission{I, M}
     cycle::Int
 end
 
-LiveMission(; backend = "process") = LiveMission(Simulator(; backend, duration = 1e7))
+LiveMission() = LiveMission(Simulator(duration = 1e7))
 
 function LiveMission(sim::Simulator)
     m = sim.model
@@ -31,17 +31,17 @@ end
 
 session(x::LiveMission) = x.integrator.ps[x.model.computer.session]
 now(x::LiveMission) = x.integrator.t
-Base.close(x::LiveMission) = end_session!(session(x))
 
 function advance!(x::LiveMission)
     # Stop just after the clock tick, so the display never mixes two cycles.
     x.cycle += 1
-    SciMLBase.step!(x.integrator, x.cycle * session(x).cfg.dt + 1e-6 - now(x), true)
+    SciMLBase.step!(x.integrator, x.cycle * CONTROL_PERIOD + 1e-6 - now(x), true)
     SciMLBase.successful_retcode(x.integrator.sol.retcode) ||
         x.integrator.sol.retcode == SciMLBase.ReturnCode.Default ||
         error("simulation stopped: $(x.integrator.sol.retcode)")
-    keep = session(x).log
-    length(keep) > 1000 && deleteat!(keep, 1:length(keep)-1)      # do not grow for ever
+    for keep in (session(x).log, session(x).inputs)
+        length(keep) > 1000 && deleteat!(keep, 1:length(keep)-1)  # do not grow for ever
+    end
     x
 end
 
@@ -74,13 +74,13 @@ const BORESIGHT = Vec3(1, 0, 0)       # the antenna looks along body x
 function point!(x::LiveMission, direction)
     d = normalize(Vec3(direction))
     q = Quat(x.integrator[collect(x.model.sat.q)])
-    b = GNCFlight.to_body(q, d)
-    axis = GNCFlight.cross3(BORESIGHT, b)
+    b = to_body(q, d)
+    axis = cross(BORESIGHT, b)
     if norm(axis) < 1e-9                       # straight ahead, or straight behind
         axis = Vec3(0, 0, 1)
     end
-    angle = atan(norm(GNCFlight.cross3(BORESIGHT, b)), sum(BORESIGHT .* b))
-    session(x).command = GNCFlight.qnormalize(GNCFlight.qmul(q, GNCFlight.qexp(angle * normalize(axis))))
+    angle = atan(norm(cross(BORESIGHT, b)), sum(BORESIGHT .* b))
+    session(x).command = normalize(qmul(q, turn(angle, normalize(axis))))
 end
 
 "Everything the display needs, as plain numbers and vectors."
@@ -88,10 +88,10 @@ function snapshot(x::LiveMission)
     i, m, s = x.integrator, x.model, session(x)
     out = s.output
     q, w = Quat(i[collect(m.sat.q)]), Vec3(i[collect(m.sat.w)])
-    target = iszero(s.command) ? s.cfg.target : s.command
+    target = iszero(s.command) ? TARGET : s.command
     (; t = now(x), mode = out.mode, q, w, target, estimate = out.q,
         position = i[collect(m.sat.r)], sun = i.ps[m.sun.sunlight],
-        jets = out.on_time ./ s.cfg.dt, broken = Int.(x.broken),
+        jets = out.on_time ./ CONTROL_PERIOD, broken = Int.(x.broken),
         error = angle_between(target, q), rate = rad2deg(norm(w)),
         knowledge = angle_between(out.q, q), propellant = 1000 * i[m.thrusters.propellant],
         tracker = s.input.tracker_valid)

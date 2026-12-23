@@ -1,0 +1,568 @@
+"""
+Chooses what the spacecraft is doing: 1 detumble, 2 slew, 3 settle, 4 hold, 5 safe.
+
+Detumble stops the spin left by separation. Slew follows the planned rotation to the
+target. Settle holds the target until the errors stay small, and hold keeps station.
+Safe stops all turning while the star tracker is lost. A new target from the ground
+brings the craft to rest before it slews again.
+"""
+component ModeLogic@[input clk extends Discrete]
+  "Estimated attitude quaternion"
+  attitude = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 87.5,
+          "x2": 37.5,
+          "y2": 162.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 87.5,
+          "x2": 37.5,
+          "y2": 162.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Estimated rate, body axes (rad/s)"
+  rate = [RealInput@[clk]() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 212.5,
+          "x2": 37.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 212.5,
+          "x2": 37.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Attitude to hold"
+  target = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 337.5,
+          "x2": 37.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 337.5,
+          "x2": 37.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 when the star tracker attitude can be used"
+  tracker_ok = RealInput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 587.5,
+          "x2": 37.5,
+          "y2": 662.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 587.5,
+          "x2": 37.5,
+          "y2": 662.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 once an attitude has been acquired"
+  ready = RealInput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 712.5,
+          "x2": 37.5,
+          "y2": 787.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 712.5,
+          "x2": 37.5,
+          "y2": 787.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 when the planned slew has run its course"
+  slew_finished = RealInput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 837.5,
+          "x2": 37.5,
+          "y2": 912.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 837.5,
+          "x2": 37.5,
+          "y2": 912.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 detumble, 2 slew, 3 settle, 4 hold, 5 safe"
+  mode = RealOutput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Detumble is finished below this rate"
+  parameter rate_stopped::AngularVelocity = deg2rad(0.1)
+  "Detumble again above this rate"
+  parameter rate_tumbling::AngularVelocity = deg2rad(6.0)
+  "Settled below this angle"
+  parameter settled_angle::Angle = deg2rad(0.05)
+  "Settled below this rate"
+  parameter settled_rate::AngularVelocity = deg2rad(0.03)
+  "Leave hold beyond this angle"
+  parameter lost_angle::Angle = deg2rad(0.5)
+  "Smallest change that counts as a new target"
+  parameter same_target::Angle = 1e-6
+  "Cycles without a star tracker solution before safe mode"
+  parameter patience::Real = 50
+  "Cycles at rest that end detumble"
+  parameter stop_cycles::Real = 10
+  "Cycles in tolerance that end settle or safe"
+  parameter settle_cycles::Real = 20
+  "Attitude to target"
+  pointing = AttitudeError() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 400, "y1": 250, "x2": 600, "y2": 450, "rot": 0}
+      }
+    }
+  }
+  "Previous target to target"
+  change = AttitudeError() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 400, "y1": 550, "x2": 600, "y2": 750, "rot": 0}
+      }
+    }
+  }
+  variable speed::Real
+  variable lost_count::Real
+  variable lost::Real
+  "Mode in the previous cycle"
+  variable last::Real
+  "1 when the exit condition of the current mode is met"
+  variable ok::Real
+  "Consecutive cycles the exit condition has held"
+  variable count::Real
+  variable needed::Real
+  variable done::Real
+  variable wanted::Real
+relations
+  for i in 1:4
+    pointing.a[i] = target[i]
+    pointing.b[i] = attitude[i]
+    initial target[i]@(clk-1) = target[i]@clk
+    change.a[i] = target[i]@(clk-1)
+    change.b[i] = target[i]
+  end
+  speed = sqrt(rate[1] ^ 2 + rate[2] ^ 2 + rate[3] ^ 2) {"Dyad": {}}
+  initial lost_count@(clk-1) = 0.0
+  lost_count@clk = ifelse(tracker_ok > 0.5, 0.0, lost_count@(clk-1) + 1)
+  lost = ifelse(lost_count > patience, 1.0, 0.0) {"Dyad": {}}
+  initial mode@(clk-1) = 1.0
+  last = mode@(clk-1)
+  ok = ifelse(last == 1, ifelse(speed < rate_stopped, ready * (1 - lost), 0.0), ifelse(last == 3, ifelse(speed < settled_rate, ifelse(pointing.size < settled_angle, 1 - lost, 0.0), 0.0), ifelse(last == 5, ifelse(speed < rate_stopped, 1 - lost, 0.0), 0.0))) {"Dyad": {}}
+  needed = ifelse(last == 1, stop_cycles, settle_cycles) {"Dyad": {}}
+  done = ifelse(ok > 0.5, ifelse(count@(clk-1) + 1 >= needed, 1.0, 0.0), 0.0) {"Dyad": {}}
+  wanted = ifelse(last == 1, ifelse(done > 0.5, 2.0, 1.0), ifelse(last == 5, ifelse(done > 0.5, 2.0, 5.0), ifelse(lost > 0.5, 5.0, ifelse(last == 2, ifelse(slew_finished > 0.5, 3.0, 2.0), ifelse(last == 3, ifelse(done > 0.5, 4.0, 3.0), ifelse(pointing.size > lost_angle, 3.0, 4.0)))))) {"Dyad": {}}
+  mode@clk = ifelse(speed > rate_tumbling, 1.0, ifelse(change.size > same_target, ifelse(wanted == 5, 5.0, 1.0), wanted))
+  initial count@(clk-1) = 0.0
+  count@clk = ifelse(mode@clk == last, ifelse(ok > 0.5, count@(clk-1) + 1, 0.0), 0.0)
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/ModeLogic.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ],
+    "doc": {"behavior": false}
+  }
+}
+end
+
+"""
+Reference motion for the controller. On entering slew it plans one rotation from the
+current attitude to the target: speed up, coast, slow down. In detumble and safe the
+reference is the estimate itself; in settle and hold it is the target, at rest.
+"""
+component SlewGuidance@[input clk extends Discrete]
+  "Estimated attitude quaternion"
+  attitude = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 212.5,
+          "x2": 37.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 212.5,
+          "x2": 37.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Attitude to hold"
+  target = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 detumble, 2 slew, 3 settle, 4 hold, 5 safe"
+  mode = RealInput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 712.5,
+          "x2": 37.5,
+          "y2": 787.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 712.5,
+          "x2": 37.5,
+          "y2": 787.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Reference attitude quaternion"
+  reference = [RealOutput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Reference rate (rad/s)"
+  rate_ref = [RealOutput@[clk]() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Reference acceleration (rad/s^2)"
+  accel_ref = [RealOutput@[clk]() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 when the planned slew has run its course"
+  finished = RealOutput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Control period"
+  parameter dt::Time = 0.1
+  "Slew rate limit"
+  parameter slew_rate::AngularVelocity = deg2rad(2.0)
+  "Slew acceleration limit"
+  parameter slew_accel::AngularAcceleration = deg2rad(0.5)
+  "Rotation from here to the target"
+  plan = AttitudeError() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 150, "y1": 400, "x2": 350, "y2": 600, "rot": 0}
+      }
+    }
+  }
+  "Rotation so far"
+  turned = RotationQuaternion() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 400, "y1": 400, "x2": 600, "y2": 600, "rot": 0}
+      }
+    }
+  }
+  "Attitude along the slew"
+  along = QuaternionProduct() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 650, "y1": 400, "x2": 850, "y2": 600, "rot": 0}
+      }
+    }
+  }
+  variable start::Real
+  variable half_sine::Real
+  variable from::Real[4]
+  variable axis::Real[3]
+  variable angle::Real
+  "Time since the slew began (s)"
+  variable elapsed::Real
+  "Time of the next cycle on the profile (s)"
+  variable clock::Real
+  variable last_angle::Real
+  variable peak::Real
+  variable ramp::Real
+  variable total::Real
+  variable last_peak::Real
+  variable last_total::Real
+  variable travel::Real
+  variable speed::Real
+  variable accel::Real
+relations
+  # Has the plan from earlier cycles finished? Uses remembered values only.
+  initial angle@(clk-1) = 0.0
+  initial clock@(clk-1) = 0.0
+  last_angle = angle@(clk-1)
+  last_peak = min(slew_rate, sqrt(last_angle * slew_accel)) {"Dyad": {}}
+  last_total = ifelse(last_peak > 0, last_angle / max(last_peak, 1e-12) + last_peak / slew_accel, 0.0) {"Dyad": {}}
+  finished = ifelse(clock@(clk-1) >= last_total, 1.0, 0.0) {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  # Plan on the first cycle of a slew
+  initial mode@(clk-1) = 1.0
+  start = ifelse(mode@clk == 2, ifelse(mode@(clk-1) == 2, 0.0, 1.0), 0.0) {"Dyad": {}}
+  half_sine = sqrt(plan.y[1] ^ 2 + plan.y[2] ^ 2 + plan.y[3] ^ 2) {"Dyad": {}}
+  for i in 1:4
+    plan.a[i] = attitude[i]
+    plan.b[i] = target[i]
+    from[i]@clk = ifelse(start > 0.5, attitude[i], from[i]@(clk-1))
+  end
+  for i in 1:3
+    initial from[i]@(clk-1) = 0.0
+  end
+  initial from[4]@(clk-1) = 1.0
+  initial axis[1]@(clk-1) = 1.0
+  initial axis[2]@(clk-1) = 0.0
+  initial axis[3]@(clk-1) = 0.0
+  axis[1]@clk = ifelse(start > 0.5, ifelse(half_sine < 1e-12, 1.0, plan.y[1] / max(half_sine, 1e-12)), axis[1]@(clk-1))
+  axis[2]@clk = ifelse(start > 0.5, ifelse(half_sine < 1e-12, 0.0, plan.y[2] / max(half_sine, 1e-12)), axis[2]@(clk-1))
+  axis[3]@clk = ifelse(start > 0.5, ifelse(half_sine < 1e-12, 0.0, plan.y[3] / max(half_sine, 1e-12)), axis[3]@(clk-1))
+  angle@clk = ifelse(start > 0.5, ifelse(half_sine < 1e-12, 0.0, 2 * atan(half_sine, plan.y[4])), angle@(clk-1))
+  elapsed = ifelse(start > 0.5, 0.0, clock@(clk-1)) {"Dyad": {}}
+  clock@clk = ifelse(mode@clk == 2, elapsed + dt, elapsed)
+  # Speed up, coast, slow down. A short slew skips the coast.
+  peak = min(slew_rate, sqrt(angle * slew_accel)) {"Dyad": {}}
+  ramp = peak / slew_accel
+  total = ifelse(peak > 0, angle / max(peak, 1e-12) + ramp, 0.0) {"Dyad": {}}
+  travel = ifelse(elapsed <= 0, 0.0, ifelse(elapsed < ramp, slew_accel * elapsed ^ 2 / 2, ifelse(elapsed < total - ramp, peak * (elapsed - ramp / 2), ifelse(elapsed < total, angle - slew_accel * (total - elapsed) ^ 2 / 2, angle)))) {"Dyad": {}}
+  speed = ifelse(elapsed <= 0, 0.0, ifelse(elapsed < ramp, slew_accel * elapsed, ifelse(elapsed < total - ramp, peak, ifelse(elapsed < total, slew_accel * (total - elapsed), 0.0)))) {"Dyad": {}}
+  accel = ifelse(elapsed <= 0, 0.0, ifelse(elapsed < ramp, slew_accel, ifelse(elapsed < total - ramp, 0.0, ifelse(elapsed < total, -slew_accel, 0.0)))) {"Dyad": {}}
+  for i in 1:3
+    turned.v[i] = travel * axis[i]
+    rate_ref[i] = ifelse(mode == 2, speed * axis[i], 0.0)
+    accel_ref[i] = ifelse(mode == 2, accel * axis[i], 0.0)
+  end
+  for i in 1:4
+    along.a[i] = from[i]
+    along.b[i] = turned.y[i]
+    reference[i] = ifelse(mode == 2, along.y[i], ifelse(mode == 1, attitude[i], ifelse(mode == 5, attitude[i], target[i])))
+  end
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/SlewGuidance.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ],
+    "doc": {"behavior": false}
+  }
+}
+end

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <path d="M150 330H850M150 570H850M150 810H850" fill="none" stroke="#94a3b8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 330V170H420V330M560 330V170H640V330" fill="#bfdbfe" stroke="#2563eb" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 570V410H270V570M470 570V410H800V570" fill="#bfdbfe" stroke="#2563eb" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M330 810V650H700V810" fill="#fde68a" stroke="#f59e0b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

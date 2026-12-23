@@ -23,7 +23,7 @@ function panel(title, y; kwargs...)
     vline!(p, t[starts[2:end]]; color = muted, lw = 1, ls = :dash, label = "")
 end
 
-error = [angle_between(flight.cfg.target, q) for q in flight.attitude]
+error = [angle_between(flight.target, q) for q in flight.attitude]
 spin = [rad2deg(norm(w)) for w in flight.rate]
 drift = [rad2deg(norm(x.bias - flight.gyro_bias)) * 3600 for x in flight.telemetry]
 top = panel("Angle from target (deg)", error; ylims = (0, 70), yticks = 0:20:60)

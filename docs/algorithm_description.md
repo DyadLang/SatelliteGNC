@@ -19,23 +19,24 @@ fraction of the cycle its valve is open.
 noise per axis. It has no solution during an outage or a fast spin. The gyro gives turn rate
 with 2×10⁻⁵ rad/s of noise and a constant offset the software does not know.
 
-## One cycle of flight software (`flight/src/step.jl`)
+## One cycle of flight software (`FlightSoftware`)
 
-`gnc_step(config, state, input)` runs every 0.1 s and returns the new state and the valve
-commands.
+It runs every 0.1 s, takes in the measurements and gives out the valve commands. Six Dyad
+components do the work, and the C flight code is generated from them: `MeasurementScreen`,
+`AttitudeFilter`, `ModeLogic`, `SlewGuidance`, `AttitudeTracker` and `PulseAllocator`.
 
 1. **Screen.** A measurement that is not finite, or a tracker solution marked invalid, is
    not used. The same goes for a corrupted command from the ground.
-2. **Navigate** (`navigation.jl`). A multiplicative extended Kalman filter with six states:
+2. **Navigate.** A multiplicative extended Kalman filter with six states:
    three for attitude error, three for gyro bias. The gyro carries the attitude forward; the
    star tracker, first moved forward by its known delay, corrects both.
-3. **Choose a mode** (`modes.jl`).
-4. **Guide** (`guidance.jl`). A slew is a single rotation about one fixed axis from the current
+3. **Choose a mode.** See the table below.
+4. **Guide.** A slew is a single rotation about one fixed axis from the current
    attitude to the target: speed up at 0.5°/s², coast at 2°/s, slow down.
-5. **Control** (`control.jl`). Torque is
+5. **Control.** Torque is
    `-Kp·angle error - Kd·rate error + J·reference acceleration + ω×Jω`, with
    `Kp = 5, 4, 3` and `Kd = 14, 11.2, 8.4`: 0.71 rad/s bandwidth and damping ratio 0.99.
-6. **Allocate** (`allocation.jl`). Splits the torque among the jets, then converts thrust to
+6. **Allocate.** Splits the torque among the jets, then converts thrust to
    valve time.
 
 ### Modes
@@ -68,14 +69,19 @@ missing torque is added to the next cycle's request.
 ## Why every build gives the same bits
 
 Some processors can multiply and add in one step with one rounding. If the compiler is free to
-choose, two builds of the same source differ in the last digit, and the differences grow. The
-flight software avoids this:
+choose, two builds of the same source differ in the last digit, and the differences grow.
 
-- its 3×3 products and inverse are written out with plain `*` and `+`
-  (`linear_algebra.jl`);
-- every x86 library is built for the same instruction set.
+The generated C is compiled with `-ffp-contract=off`, which forbids that. Always generate it
+with `scripts/generate_flight_code.jl`, which starts a fresh Julia. After a simulation in the
+same session, the export can add the terms of a sum in a different order, and so round
+differently.
 
-Its output was identical on x86 with and without that instruction, and on emulated ARM64.
+Compiled by gcc and by clang, at several optimisation levels, and for ARM64 (emulated), the C
+gives identical output over 6600 recorded cycles.
+
+If the C is given a number outside a function's domain, such as an infinite angle for `sin`,
+it prints a message and stops the program. `MeasurementScreen` keeps such numbers out. Flight
+use would need a safer response: the function to change is `synch_fatal` in `synchjulia.h`.
 
 ## Requirements (`src/requirements.jl`)
 

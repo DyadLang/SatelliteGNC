@@ -1,0 +1,347 @@
+"Hamilton product `y = a * b` of two attitude quaternions, `[vector; scalar]`."
+component QuaternionProduct@[input clk extends Discrete]
+  "Left factor"
+  a = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 337.5,
+          "x2": 37.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 337.5,
+          "x2": 37.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Right factor"
+  b = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 587.5,
+          "x2": 37.5,
+          "y2": 662.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 587.5,
+          "x2": 37.5,
+          "y2": 662.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Product"
+  y = [RealOutput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+relations
+  y[1] = a[4] * b[1] + a[1] * b[4] + a[2] * b[3] - a[3] * b[2]
+  y[2] = a[4] * b[2] - a[1] * b[3] + a[2] * b[4] + a[3] * b[1]
+  y[3] = a[4] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[4]
+  y[4] = a[4] * b[4] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3]
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/QuaternionProduct.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ]
+  }
+}
+end
+
+"""
+Rotation that takes attitude `a` to attitude `b`, in the axes of `a`: the quaternion
+`conj(a) * b`, with its sign chosen to turn the short way round.
+"""
+component AttitudeError@[input clk extends Discrete]
+  "Attitude to measure from"
+  a = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 337.5,
+          "x2": 37.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 337.5,
+          "x2": 37.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Attitude to measure to"
+  b = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 587.5,
+          "x2": 37.5,
+          "y2": 662.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 587.5,
+          "x2": 37.5,
+          "y2": 662.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Rotation from `a` to `b`, scalar part never negative"
+  y = [RealOutput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Small-angle rotation vector (rad)"
+  angle = [RealOutput@[clk]() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Size of `angle` (rad)"
+  size = RealOutput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  variable e::Real[4]
+  variable flip::Real
+relations
+  e[1] = a[4] * b[1] - a[1] * b[4] - a[2] * b[3] + a[3] * b[2]
+  e[2] = a[4] * b[2] + a[1] * b[3] - a[2] * b[4] - a[3] * b[1]
+  e[3] = a[4] * b[3] - a[1] * b[2] + a[2] * b[1] - a[3] * b[4]
+  e[4] = a[4] * b[4] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+  flip = ifelse(e[4] < 0, -1.0, 1.0) {"Dyad": {}}
+  for i in 1:4
+    y[i] = flip * e[i]
+  end
+  for i in 1:3
+    angle[i] = 2 * y[i]
+  end
+  size = sqrt(angle[1] ^ 2 + angle[2] ^ 2 + angle[3] ^ 2) {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/AttitudeError.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ]
+  }
+}
+end
+
+"Quaternion of the rotation vector `v`: a turn of `|v|` radians about `v`."
+component RotationQuaternion@[input clk extends Discrete]
+  "Rotation vector (rad)"
+  v = [RealInput@[clk]() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Quaternion"
+  y = [RealOutput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  variable turn::Real
+  variable scale::Real
+relations
+  turn = sqrt(v[1] ^ 2 + v[2] ^ 2 + v[3] ^ 2) {"Dyad": {}}
+  scale = ifelse(turn < 1e-8, 0.5, sin(turn / 2) / max(turn, 1e-8)) {"Dyad": {}}
+  for i in 1:3
+    y[i] = scale * v[i]
+  end
+  y[4] = cos(turn / 2)
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/RotationQuaternion.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ]
+  }
+}
+end

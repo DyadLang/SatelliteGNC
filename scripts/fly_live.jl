@@ -1,15 +1,14 @@
-# Watch the compiled flight software fly the satellite, and disturb it.
+# Watch the flight software fly the satellite, and disturb it.
 #
-#     julia +release flight/build/build.jl                          # once
-#     julia +dyad-3.6.0 --project=. scripts/fly_live.jl [port] [backend]
+#     julia +dyad-3.6.0 --project=. scripts/fly_live.jl [port]
 #
-# Then open http://localhost:8321. The simulation runs here; the flight software runs in
-# a process of its own (backend "process"). The browser only draws and sends commands.
+# Then open http://localhost:8321. The simulation runs here and flies the C code
+# generated from Dyad, so it needs a C compiler. The browser only
+# draws and sends commands.
 using SatelliteGNC, Sockets
 using SatelliteGNC: Simulator, LiveMission, advance!, bump!, blind!, toggle_jet!, point!, snapshot
 
 const PORT = parse(Int, get(ARGS, 1, "8321"))
-const BACKEND = get(ARGS, 2, "process")
 const PAGES = Dict(
     "/" => ("index.html", "text/html; charset=utf-8"),
     "/view.js" => ("view.js", "text/javascript"),
@@ -23,15 +22,14 @@ json(x::AbstractMatrix) = json(collect.(eachrow(x)))
 json(x::NamedTuple) = "{" * join(("\"$k\":$(json(v))" for (k, v) in pairs(x)), ",") * "}"
 
 println("Preparing the simulation (about a minute)...")
-const SIMULATOR = Simulator(; backend = BACKEND, duration = 1e7)
+const SIMULATOR = Simulator(duration = 1e7)
 speed = 5.0                                   # simulated seconds per real second
 # The solver ties its clocks to the task that created it, so only `fly_forever` touches
 # the mission. Other tasks queue a command and wait for its result.
 const COMMANDS = Channel{Tuple{String, Dict{String, String}, Channel{Any}}}(32)
 const VIEWERS = Set{Channel{String}}()
 
-setup() = json((; mounts = SatelliteGNC.jet_mounts(), directions = SatelliteGNC.jet_directions(),
-    backend = BACKEND))
+setup() = json((; mounts = SatelliteGNC.jet_mounts(), directions = SatelliteGNC.jet_directions()))
 
 function command(path, args)
     result = Channel{Any}(1)
@@ -55,23 +53,13 @@ function obey(mission, path, args)
     elseif path == "/speed"
         speed = clamp(number("x"), 0.0, 20.0)
     elseif path == "/restart"
-        close(mission)
         return LiveMission(SIMULATOR)
     end
     mission
 end
 const KNOWN = ("/bump", "/blind", "/jet", "/point", "/speed", "/restart")
 
-function fly_forever()
-    mission = LiveMission(SIMULATOR)
-    try
-        fly_forever(mission)
-    finally
-        close(mission)
-    end
-end
-
-function fly_forever(mission)
+function fly_forever(mission = LiveMission(SIMULATOR))
     due = time()
     while true
         while isready(COMMANDS)

@@ -1,0 +1,36 @@
+/* Default parameters of the Dyad component FlightSoftware. */
+#include "gnc.h"
+
+extern Config gnc_config;
+Config gnc_config = {
+    .allocator_dt = 0.1,
+    .allocator_jet_direction = { { { -0.7844645405527361, -0.588348405414552, -0.19611613513818402 } } },
+    .allocator_jet_position = { { { 0.31622776601683794, 0.4472135954999579, 0.5477225575051661 } } },
+    .allocator_min_on_time = 0.005,
+    .allocator_on_time_step = 0.001,
+    .allocator_thrust = 0.5,
+    .control_J = { { { 10.0, 8.0, 6.0 } } },
+    .control_Kd = { { { 14.0, 11.2, 8.4 } } },
+    .control_Kp = { { { 5.0, 4.0, 3.0 } } },
+    .guidance_dt = 0.1,
+    .guidance_slew_accel = 0.008726646259971648,
+    .guidance_slew_rate = 0.03490658503988659,
+    .modes_lost_angle = 0.008726646259971648,
+    .modes_patience = 50.0,
+    .modes_rate_stopped = 0.0017453292519943296,
+    .modes_rate_tumbling = 0.10471975511965978,
+    .modes_same_target = 1.0e-6,
+    .modes_settle_cycles = 20.0,
+    .modes_settled_angle = 0.0008726646259971648,
+    .modes_settled_rate = 0.0005235987755982988,
+    .modes_stop_cycles = 10.0,
+    .navigation_angle_sigma0 = 1.0,
+    .navigation_bias_sigma0 = 0.0005,
+    .navigation_bias_walk = 1.0e-7,
+    .navigation_dt = 0.1,
+    .navigation_gyro_sigma = 2.0e-5,
+    .navigation_tracker_delay = 0.1,
+    .navigation_tracker_sigma = 5.0e-5,
+    .screen_gyro_limit = 10.0,
+    .screen_target0 = { { { 0.14487812541736916, 0.12767944069578063, 0.2392983377447303, 0.9515485246437886 } } },
+};

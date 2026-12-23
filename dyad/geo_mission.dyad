@@ -44,10 +44,42 @@ component GeoMission
     }
   }
   "Flight computer"
-  computer = FlightComputer(backend = backend) {
+  computer = FlightComputer() if backend != "model" {
     "Dyad": {
       "placement": {
         "diagram": {"iconName": "default", "x1": 1900, "y1": 350, "x2": 2300, "y2": 750, "rot": 0}
+      }
+    }
+  }
+  """
+  The Dyad flight software itself, flown when `backend` is "model"
+  """
+  software = FlightSoftware() if backend == "model" {
+    "Dyad": {
+      "placement": {
+        "diagram": {
+          "iconName": "default",
+          "x1": 1900,
+          "y1": 1000,
+          "x2": 2300,
+          "y2": 1400,
+          "rot": 0
+        }
+      }
+    }
+  }
+  "Control cycle"
+  cycle = DiscreteComponents.PeriodicClock(dt = 0.1) {
+    "Dyad": {
+      "placement": {
+        "diagram": {
+          "iconName": "default",
+          "x1": 1600,
+          "y1": 1430,
+          "x2": 1750,
+          "y2": 1580,
+          "rot": 0
+        }
       }
     }
   }
@@ -67,8 +99,8 @@ component GeoMission
       }
     }
   }
-  "Which copy of the flight software to run"
-  structural parameter backend::String = "julia"
+  "What flies: `generated` for the C flight code, `model` for the Dyad blocks it is made from"
+  structural parameter backend::String = "generated"
   "Attitude at release"
   parameter attitude0::Real[4] = SatelliteGNC.attitude_quaternion(-0.4, 0.3, 0.9)
   "Spin at release, body axes (rad/s)"
@@ -104,24 +136,60 @@ relations
   connect(sat.rate, sky.rate, gyro.rate) {
     "Dyad": {
       "edges": [
-        {"S": 1, "M": [{"x": 4600, "y": 500}, {"x": 4600, "y": 1300}], "E": -1},
-        {"S": -1, "M": [{"x": 300, "y": 1300}, {"x": 300, "y": 550}], "E": 2},
+        {"S": 1, "M": [{"x": 4600, "y": 500}, {"x": 4600, "y": 1650}], "E": -1},
+        {"S": -1, "M": [{"x": 300, "y": 1650}, {"x": 300, "y": 550}], "E": 2},
         {"S": -1, "M": [{"x": 1000, "y": 1000}], "E": 3}
       ],
       "path": {},
-      "junctions": [{"x": 1000, "y": 1300}]
+      "junctions": [{"x": 1000, "y": 1650}]
     }
   }
   connect(sky.clear, tracker.clear) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
-  connect(tracker.measured, computer.tracker) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
-  connect(tracker.valid, computer.tracker_valid) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
-  connect(gyro.measured, computer.gyro) {
+  connect(tracker.valid, cycle.y) {
     "Dyad": {
-      "edges": [{"S": 1, "M": [{"x": 1700, "y": 1000}, {"x": 1700, "y": 650}], "E": 2}],
+      "edges": [{"S": 1, "M": [{"x": 1560, "y": 550}, {"x": 1560, "y": 1505}], "E": 2}],
       "path": {}
     }
   }
-  connect(computer.on_time, valves.u) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  if backend == "model"
+    connect(tracker.measured, software.tracker) {
+      "Dyad": {
+        "edges": [{"S": 1, "M": [{"x": 1820, "y": 450}, {"x": 1820, "y": 1100}], "E": 2}],
+        "path": {}
+      }
+    }
+    connect(tracker.valid, software.tracker_valid) {
+      "Dyad": {
+        "edges": [{"S": 1, "M": [{"x": 1760, "y": 550}, {"x": 1760, "y": 1200}], "E": 2}],
+        "path": {}
+      }
+    }
+    connect(gyro.measured, software.gyro) {
+      "Dyad": {
+        "edges": [{"S": 1, "M": [{"x": 1640, "y": 1000}, {"x": 1640, "y": 1300}], "E": 2}],
+        "path": {}
+      }
+    }
+    connect(software.on_time, valves.u) {
+      "Dyad": {
+        "edges": [{"S": 1, "M": [{"x": 2450, "y": 1050}, {"x": 2450, "y": 450}], "E": 2}],
+        "path": {}
+      }
+    }
+    for i in 1:4
+      software.command[i] = 0.0
+    end
+  else
+    connect(tracker.measured, computer.tracker) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+    connect(tracker.valid, computer.tracker_valid) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+    connect(gyro.measured, computer.gyro) {
+      "Dyad": {
+        "edges": [{"S": 1, "M": [{"x": 1700, "y": 1000}, {"x": 1700, "y": 650}], "E": 2}],
+        "path": {}
+      }
+    }
+    connect(computer.on_time, valves.u) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  end
   connect(valves.y, thrusters.on_time) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
   connect(thrusters.force, sat.force) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
   connect(thrusters.torque, sat.torque) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
@@ -160,6 +228,6 @@ analysis GeoAcquisition
   parameter outage_start::Time = 1e9
   parameter outage_stop::Time = 1e9
   model = GeoMission(backend = backend, outage_start = outage_start, outage_stop = outage_stop) {}
-  structural parameter backend::String = "julia"
+  structural parameter backend::String = "generated"
 relations
 end
