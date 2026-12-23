@@ -14,3 +14,7 @@
 /docs/src/components/
 /docs/src/tests
 /docs/src/connectors
+
+# Compiled flight software
+/flight/build/gnc/
+/results/
