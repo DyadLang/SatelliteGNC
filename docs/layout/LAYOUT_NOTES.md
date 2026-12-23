@@ -57,20 +57,22 @@ Icons (`assets/`):
 
 ## 2. Harness layout: ops and hints per diagram
 
-Every diagram goes through `tools/relayout2.sh COMPONENT OUTDIR ops...`:
+Every diagram went through the same steps:
 1. `dyad layout extract`;
-2. `edit_problem.py` with the ops (from the layout helper scripts, not included in this repo);
+2. the ops below were applied to the extracted layout problem;
 3. `dyad layout solve`, whose placements are kept;
 4. `tools/reroute.py`, which replaces every wire route;
-5. `fix_junction_order.py`;
-6. `dyad layout apply`, repeated until `verify_edges.py` and
-   `tools/verify_applied.py` confirm that the file holds the solution;
-7. with `JUNCTIONS=1`: `tools/add_junctions.py`, then `dyad format -i`;
+5. junction order in the solution was matched to the file;
+6. `dyad layout apply`, repeated until the connections were checked and
+   `tools/verify_applied.py` confirmed that the file holds the solution;
+7. for diagrams marked `JUNCTIONS=1`: `tools/add_junctions.py`, then `dyad format -i`;
 8. `dyad render`.
 
+Steps 2 and 5, the connection check in step 6, and the SVG-to-PNG conversion
+were done with layout helpers that are not included in this repository.
+
 Pins are `add:{"id":"pin:X","kind":{"kind":"pin","componentId":"X","at":{"x":..,"y":..}},"strength":{"tier":"required","weight":1}}`,
-in half-square grid units (box centres). `tools/relayout_all.sh` contains every
-run below verbatim.
+in half-square grid units (box centres).
 
 All four runs share the ops `lock-orientation unpin-ports port-edges`.
 
@@ -118,17 +120,20 @@ All four runs share the ops `lock-orientation unpin-ports port-edges`.
 
 ### Reproducing
 
-From the repository root at the last commit before the SatelliteGNC re-layout, with the icons from
-`assets/` copied in, and with `DYAD` (Dyad CLI 3.5.0), `TOOLS` (the directory holding the layout helper scripts
-`edit_problem.py`, `fix_junction_order.py`, `verify_edges.py` and
-`svg2png.sh`, which are not included in this repo) and `CHROME` set:
+The layout was produced with Dyad CLI 3.5.0, starting from the last commit
+before the SatelliteGNC re-layout with the icons from `assets/` copied in:
+1. `dyad format` on every `.dyad` file;
+2. `tools/set_ports.py .` for the child components' port boxes and labels;
+3. `tools/set_boxes.py` on each of the four harnesses, with the instance sizes
+   from section 1, then `dyad format` again;
+4. the per-diagram steps of section 2 for the four harnesses, with the ops and
+   reroute options listed there;
+5. `tools/drop_empty_relations.py`, against a copy of the original sources.
 
-    docs/layout/tools/reproduce.sh OUTDIR [BEFORE_SVG_DIR]
-
-The script runs `dyad format`, then `set_ports.py`, `set_boxes.py`,
-`relayout_all.sh` and `drop_empty_relations.py`. From a clean export of the
-previous commit it rebuilt all nine `.dyad` files byte-identical to the
-committed ones.
+The scripts that chained these steps also called layout helpers that are not
+included in this repository, so they were left out. From a clean export of the
+previous commit, those steps rebuilt all nine `.dyad` files byte-identical to
+the committed ones.
 
 ## 3. Why the extra tools (Dyad 3.5.0 behaviour)
 
@@ -149,7 +154,7 @@ committed ones.
 - **`order`/`align` hints across layers were dropped as unsatisfiable**, so
   block positions are set with required `pin` constraints instead.
 - **`apply` sometimes prints `wrote` but leaves the previous layout in the
-  file.** It happened in both reproduction runs. `relayout2.sh` re-applies until
+  file.** It happened in both reproduction runs. `apply` was repeated until
   `verify_applied.py` finds every placement and route of the solution in the
   file.
 - **`apply` writes a branching connection as a single edge, with no junction
