@@ -1,35 +1,92 @@
 """
-Single-axis trapezoidal velocity profile for rest-to-rest slew maneuvers.
-
-Generates a smooth reference trajectory that respects maximum angular rate
-and maximum angular acceleration constraints. Standard in spacecraft AOCS
-(ESA ECSS-E-ST-60-30C, NASA GSFC flight software).
-
-Profile phases:
-  1. Accelerate at +a_max until w_max
-  2. Coast at w_max
-  3. Decelerate at -a_max to rest
-
-Outputs both the reference angle and reference angular rate for use
-by a tracking controller.
+Reference motion for a rest-to-rest turn about three axes at once: each axis speeds up
+at `a_max`, coasts at `w_max`, then slows to a stop at its target.
 """
 component TrapezoidalProfile
-  "Reference angle output (rad)"
-  angle_ref = RealOutput() {^angle_ref}
-  "Reference angular rate output (rad/s)"
-  rate_ref = RealOutput() {^rate_ref}
-  "Reference angular acceleration output (rad/s^2)"
-  accel_ref = RealOutput() {^accel_ref}
-  "Target slew angle (rad)"
-  parameter target_angle::Real = 0.35
-  "Maximum angular rate (rad/s)"
-  parameter w_max::Real = 0.035
-  "Maximum angular acceleration (rad/s^2)"
-  parameter a_max::Real = 0.0087
+  "Reference angles (rad)"
+  angle = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Reference rates (rad/s)"
+  rate = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Reference accelerations (rad/s^2)"
+  accel = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Target angles (rad)"
+  parameter target::Real[3] = [0.3491, 0.1745, 0.5236]
+  "Highest rate"
+  parameter w_max::AngularVelocity = 0.0349
+  "Highest acceleration"
+  parameter a_max::AngularAcceleration = 0.00873
 relations
-  angle_ref = SatelliteGNC.trapz_angle_ref(time, target_angle, w_max, a_max) {^id4}
-  rate_ref = SatelliteGNC.trapz_rate_ref(time, target_angle, w_max, a_max) {^id5}
-  accel_ref = SatelliteGNC.trapz_accel_ref(time, target_angle, w_max, a_max) {^id6}
+  for i in 1:3
+    angle[i] = SatelliteGNC.trapz_angle_ref(time, target[i], w_max, a_max)
+    rate[i] = SatelliteGNC.trapz_rate_ref(time, target[i], w_max, a_max)
+    accel[i] = SatelliteGNC.trapz_accel_ref(time, target[i], w_max, a_max)
+  end
 metadata {
   "Dyad": {
     "icons": {"default": "dyad://SatelliteGNC/TrapezoidalProfile.svg"},
@@ -37,67 +94,11 @@ metadata {
       {
         "label": "$(instance)",
         "x": 500,
-        "y": 1126,
+        "y": 1110,
         "layer": "icon",
-        "attrs": {"font-size": "180"}
+        "attrs": {"font-size": "170"}
       }
     ]
-  },
-  "_links": {
-    "angle_ref": {
-      "Dyad": {
-        "placement": {
-          "icon": {"iconName": "default", "x1": 925, "y1": 175, "x2": 1075, "y2": 325, "rot": 0},
-          "diagram": {"iconName": "default", "x1": 925, "y1": 175, "x2": 1075, "y2": 325, "rot": 0}
-        },
-        "tags": []
-      }
-    },
-    "rate_ref": {
-      "Dyad": {
-        "placement": {
-          "icon": {"iconName": "default", "x1": 925, "y1": 425, "x2": 1075, "y2": 575, "rot": 0},
-          "diagram": {"iconName": "default", "x1": 925, "y1": 425, "x2": 1075, "y2": 575, "rot": 0}
-        },
-        "tags": []
-      }
-    },
-    "accel_ref": {
-      "Dyad": {
-        "placement": {
-          "icon": {"iconName": "default", "x1": 925, "y1": 675, "x2": 1075, "y2": 825, "rot": 0},
-          "diagram": {"iconName": "default", "x1": 925, "y1": 675, "x2": 1075, "y2": 825, "rot": 0}
-        },
-        "tags": []
-      }
-    },
-    "id4": {
-      "Dyad": {
-        "placement": {
-          "icon": {"iconName": "default", "x1": 925, "y1": 175, "x2": 1075, "y2": 325, "rot": 0},
-          "diagram": {"iconName": "default", "x1": 925, "y1": 175, "x2": 1075, "y2": 325, "rot": 0}
-        },
-        "tags": []
-      }
-    },
-    "id5": {
-      "Dyad": {
-        "placement": {
-          "icon": {"iconName": "default", "x1": 925, "y1": 425, "x2": 1075, "y2": 575, "rot": 0},
-          "diagram": {"iconName": "default", "x1": 925, "y1": 425, "x2": 1075, "y2": 575, "rot": 0}
-        },
-        "tags": []
-      }
-    },
-    "id6": {
-      "Dyad": {
-        "placement": {
-          "icon": {"iconName": "default", "x1": 925, "y1": 675, "x2": 1075, "y2": 825, "rot": 0},
-          "diagram": {"iconName": "default", "x1": 925, "y1": 675, "x2": 1075, "y2": 825, "rot": 0}
-        },
-        "tags": []
-      }
-    }
   }
 }
 end

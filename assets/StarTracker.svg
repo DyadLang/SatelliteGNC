@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <path d="M250 760L430 580" fill="none" stroke="#334155" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="rotate(-45 520 490)">
+  <rect x="330" y="410" width="300" height="160" rx="14" fill="#e2e8f0" stroke="#334155" stroke-width="14"/>
+  <rect x="630" y="380" width="90" height="220" rx="14" fill="#1e3a8a" stroke="#334155" stroke-width="14"/>
+  </g>
+  <path d="M760 120L785 185L850 210L785 235L760 300L735 235L670 210L735 185Z" fill="#f59e0b"/>
+  <path d="M560 125L573 157L605 170L573 183L560 215L547 183L515 170L547 157Z" fill="#f59e0b"/>
+  <path d="M850 365L863 397L895 410L863 423L850 455L837 423L805 410L837 397Z" fill="#f59e0b"/>
+  <path d="M170 830H410" fill="none" stroke="#334155" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

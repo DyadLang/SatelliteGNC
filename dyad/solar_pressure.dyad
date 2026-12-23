@@ -1,0 +1,109 @@
+"""
+Sunlight pushing on the spacecraft. At geostationary height this is the largest
+disturbance: small, but it never stops, so the thrusters must keep answering it.
+"""
+component SolarPressure
+  "Attitude quaternion, body to inertial"
+  attitude = [RealInput() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Force, body axes (N)"
+  force = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Torque about the centre of mass, body axes (N m)"
+  torque = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Direction from the Sun to the spacecraft, inertial axes (unit vector)"
+  parameter sunlight::Real[3] = [0.0, 0.91706, 0.39875]
+  "Pressure of sunlight at Earth's distance (Pa)"
+  parameter pressure::Real = 4.56e-6
+  "Sunlit area, solar arrays included"
+  parameter area::Area = 4.0
+  "1 for a black surface, 2 for a mirror"
+  parameter reflectivity::Real = 1.4
+  "Centre of pressure relative to the centre of mass, body axes (m)"
+  parameter arm::Real[3] = [0.05, -0.08, 0.1]
+relations
+  force[1] = pressure * area * reflectivity * ((1 - 2 * (attitude[2] ^ 2 + attitude[3] ^ 2)) * sunlight[1] + 2 * (attitude[1] * attitude[2] + attitude[3] * attitude[4]) * sunlight[2] + 2 * (attitude[1] * attitude[3] - attitude[2] * attitude[4]) * sunlight[3])
+  force[2] = pressure * area * reflectivity * (2 * (attitude[1] * attitude[2] - attitude[3] * attitude[4]) * sunlight[1] + (1 - 2 * (attitude[1] ^ 2 + attitude[3] ^ 2)) * sunlight[2] + 2 * (attitude[2] * attitude[3] + attitude[1] * attitude[4]) * sunlight[3])
+  force[3] = pressure * area * reflectivity * (2 * (attitude[1] * attitude[3] + attitude[2] * attitude[4]) * sunlight[1] + 2 * (attitude[2] * attitude[3] - attitude[1] * attitude[4]) * sunlight[2] + (1 - 2 * (attitude[1] ^ 2 + attitude[2] ^ 2)) * sunlight[3])
+  torque[1] = arm[2] * force[3] - arm[3] * force[2]
+  torque[2] = arm[3] * force[1] - arm[1] * force[3]
+  torque[3] = arm[1] * force[2] - arm[2] * force[1]
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/SolarPressure.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ]
+  }
+}
+end

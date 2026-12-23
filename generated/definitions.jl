@@ -17,6 +17,14 @@ if isfile(joinpath((@__DIR__) |> Base.dirname, "dyad", "definitions.jl"))
   include(joinpath((@__DIR__) |> Base.dirname, "dyad", "definitions.jl"))
 end
 
+import BlockComponents
+let api = isdefined(BlockComponents, :__dyad_constructor_api) ? BlockComponents.__dyad_constructor_api : 1
+  api == 2 || error("BlockComponents was generated with Dyad constructor API version $api, but SatelliteGNC requires version 2 (the `__overrides` dict override channel). Regenerate BlockComponents with the same Dyad compiler that generated SatelliteGNC.")
+end
+import DiscreteComponents
+let api = isdefined(DiscreteComponents, :__dyad_constructor_api) ? DiscreteComponents.__dyad_constructor_api : 1
+  api == 2 || error("DiscreteComponents was generated with Dyad constructor API version $api, but SatelliteGNC requires version 2 (the `__overrides` dict override channel). Regenerate DiscreteComponents with the same Dyad compiler that generated SatelliteGNC.")
+end
 import DyadData
 import DyadInterface
 @doc Markdown.doc"""
@@ -198,23 +206,28 @@ end
 
 
 include("AttitudeController_definition.jl")
+include("ConstantTorque_definition.jl")
+include("FlightComputer_definition.jl")
+include("GeoAcquisition_definition.jl")
+include("GeoMission_definition.jl")
+include("GeoOrbit_definition.jl")
+include("Gyro_definition.jl")
 include("LuenbergerObserver_definition.jl")
-include("ReactionJet_definition.jl")
-include("SatelliteBody6DOF_definition.jl")
 include("SatelliteBody_definition.jl")
-include("TestAllocatorJetsSim_definition.jl")
-include("TestAllocatorJets_definition.jl")
-include("TestFullGNC6DOFSim_definition.jl")
-include("TestFullGNC6DOF_definition.jl")
+include("SignalHold_definition.jl")
+include("SignalSampler_definition.jl")
+include("SkyView_definition.jl")
+include("SolarPressure_definition.jl")
+include("Spacecraft_definition.jl")
+include("StarTracker_definition.jl")
+include("StepCommand_definition.jl")
 include("TestFullGNCSim_definition.jl")
 include("TestFullGNC_definition.jl")
-include("TestOrbitPropagationSim_definition.jl")
-include("TestOrbitPropagation_definition.jl")
+include("TestGeoOrbit_definition.jl")
 include("TestSatelliteClosedLoopSim_definition.jl")
 include("TestSatelliteClosedLoop_definition.jl")
 include("TestSatelliteOpenLoopSim_definition.jl")
 include("TestSatelliteOpenLoop_definition.jl")
-include("TestSingleJetSim_definition.jl")
-include("TestSingleJet_definition.jl")
-include("ThrusterAllocator_definition.jl")
+include("ThrusterCluster_definition.jl")
+include("Thruster_definition.jl")
 include("TrapezoidalProfile_definition.jl")

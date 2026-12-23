@@ -1,54 +1,97 @@
 """
-3-axis rigid body satellite dynamics.
+Rigid spacecraft that only rotates, for the introductory loop.
 
-Euler's rotational equations of motion for a rigid body with principal-axis
-inertia (Ixx, Iyy, Izz), coupled with 3-2-1 Euler angle kinematics
-(yaw-pitch-roll).
-
-Inputs: 3 torque components in the body frame.
-Outputs: 3 Euler angles (roll φ, pitch θ, yaw ψ) and 3 angular velocities.
+Euler's equations about the principal axes, with attitude as roll, pitch and yaw
+(3-2-1 order). The products of rates couple the axes when several turn at once.
 """
 component SatelliteBody
-  "Torque inputs (body frame)"
-  tau_x = RealInput() {^tau_x}
-  tau_y = RealInput() {^tau_y}
-  tau_z = RealInput() {^tau_z}
-  "Euler angle outputs"
-  phi_out = RealOutput() {^phi_out}
-  theta_out = RealOutput() {^theta_out}
-  psi_out = RealOutput() {^psi_out}
-  "Angular velocity outputs (body frame)"
-  wx_out = RealOutput() {^wx_out}
-  wy_out = RealOutput() {^wy_out}
-  wz_out = RealOutput() {^wz_out}
-  "Principal moments of inertia"
-  parameter Ixx::Real = 10.0
-  parameter Iyy::Real = 8.0
-  parameter Izz::Real = 6.0
-  "Angular velocities in body frame (rad/s)"
-  variable wx::Real
-  variable wy::Real
-  variable wz::Real
-  "Euler angles: roll, pitch, yaw (rad)"
-  variable phi::Real
-  variable theta::Real
-  variable psi::Real
+  "Applied torque, body axes (N m)"
+  torque = [RealInput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Roll, pitch and yaw (rad)"
+  angles = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Angular rate, body axes (rad/s)"
+  rate = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Principal moments of inertia (kg m^2)"
+  parameter J::Real[3] = [10.0, 8.0, 6.0]
+  variable w::Real[3]
+  variable a::Real[3]
 relations
-  # --- Euler's equations of motion (principal axes) ---
-  Ixx * der(wx) = tau_x + (Iyy - Izz) * wy * wz
-  Iyy * der(wy) = tau_y + (Izz - Ixx) * wz * wx
-  Izz * der(wz) = tau_z + (Ixx - Iyy) * wx * wy
-  # --- 3-2-1 Euler angle kinematics ---
-  der(phi) = wx + (wy * sin(phi) + wz * cos(phi)) * tan(theta)
-  der(theta) = wy * cos(phi) - wz * sin(phi)
-  der(psi) = (wy * sin(phi) + wz * cos(phi)) / cos(theta)
-  # --- Wire outputs ---
-  phi_out = phi
-  theta_out = theta
-  psi_out = psi
-  wx_out = wx
-  wy_out = wy
-  wz_out = wz
+  J[1] * der(w[1]) = torque[1] + (J[2] - J[3]) * w[2] * w[3]
+  J[2] * der(w[2]) = torque[2] + (J[3] - J[1]) * w[3] * w[1]
+  J[3] * der(w[3]) = torque[3] + (J[1] - J[2]) * w[1] * w[2]
+  der(a[1]) = w[1] + (w[2] * sin(a[1]) + w[3] * cos(a[1])) * tan(a[2])
+  der(a[2]) = w[2] * cos(a[1]) - w[3] * sin(a[1])
+  der(a[3]) = (w[2] * sin(a[1]) + w[3] * cos(a[1])) / cos(a[2])
+  for i in 1:3
+    angles[i] = a[i]
+    rate[i] = w[i]
+  end
 metadata {
   "Dyad": {
     "icons": {"default": "dyad://SatelliteGNC/SatelliteBody.svg"},
@@ -56,261 +99,58 @@ metadata {
       {
         "label": "$(instance)",
         "x": 500,
-        "y": 1063,
+        "y": 1110,
         "layer": "icon",
-        "attrs": {"font-size": "90"}
+        "attrs": {"font-size": "170"}
       }
     ]
-  },
-  "_links": {
-    "tau_x": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": -37.5,
-            "y1": 337.5,
-            "x2": 37.5,
-            "y2": 412.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": -37.5,
-            "y1": 337.5,
-            "x2": 37.5,
-            "y2": 412.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "tau_y": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": -37.5,
-            "y1": 462.5,
-            "x2": 37.5,
-            "y2": 537.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": -37.5,
-            "y1": 462.5,
-            "x2": 37.5,
-            "y2": 537.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "tau_z": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": -37.5,
-            "y1": 587.5,
-            "x2": 37.5,
-            "y2": 662.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": -37.5,
-            "y1": 587.5,
-            "x2": 37.5,
-            "y2": 662.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "phi_out": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 87.5,
-            "x2": 1037.5,
-            "y2": 162.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 87.5,
-            "x2": 1037.5,
-            "y2": 162.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "theta_out": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 212.5,
-            "x2": 1037.5,
-            "y2": 287.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 212.5,
-            "x2": 1037.5,
-            "y2": 287.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "psi_out": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 337.5,
-            "x2": 1037.5,
-            "y2": 412.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 337.5,
-            "x2": 1037.5,
-            "y2": 412.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "wx_out": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 587.5,
-            "x2": 1037.5,
-            "y2": 662.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 587.5,
-            "x2": 1037.5,
-            "y2": 662.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "wy_out": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 712.5,
-            "x2": 1037.5,
-            "y2": 787.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 712.5,
-            "x2": 1037.5,
-            "y2": 787.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    },
-    "wz_out": {
-      "Dyad": {
-        "placement": {
-          "icon": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 837.5,
-            "x2": 1037.5,
-            "y2": 912.5,
-            "rot": 0
-          },
-          "diagram": {
-            "iconName": "default",
-            "x1": 962.5,
-            "y1": 837.5,
-            "x2": 1037.5,
-            "y2": 912.5,
-            "rot": 0
-          }
-        },
-        "tags": []
-      }
-    }
   }
 }
 end
 
-# =====================================================
-# TEST: Open-loop single-axis torque
-# Apply constant torque about X only. With ωy=ωz=0
-# the cross-coupling vanishes and we get pure rotation
-# about X.
-#
-# Expected at t=10 s (Ixx=10, τx=0.1):
-#   αx  = 0.01 rad/s²
-#   ωx  = 0.1 rad/s
-#   φ   = 0.5 rad  (≈ 28.6°)
-#   θ,ψ = 0
-#   ωy,ωz = 0
-# =====================================================
+"A constant 0.1 N m about roll for 10 s, from rest: rate 0.1 rad/s, angle 0.5 rad."
 test component TestSatelliteOpenLoop
-  sat = SatelliteBody(Ixx = 10.0, Iyy = 8.0, Izz = 6.0) {^sat}
-  "Constant torque about X axis"
-  parameter tau_x_val::Real = 0.1
+  sat = SatelliteBody() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 800, "y1": 300, "x2": 1200, "y2": 700, "rot": 0}
+      }
+    }
+  }
+  push = ConstantTorque() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 100, "y1": 300, "x2": 500, "y2": 700, "rot": 0}
+      }
+    }
+  }
 relations
-  # Initial conditions — satellite at rest, zero attitude
-  initial sat.wx = 0.0
-  initial sat.wy = 0.0
-  initial sat.wz = 0.0
-  initial sat.phi = 0.0
-  initial sat.theta = 0.0
-  initial sat.psi = 0.0
-  # Apply constant torque on X, zero on Y and Z
-  sat.tau_x = tau_x_val
-  sat.tau_y = 0.0
-  sat.tau_z = 0.0
+  initial sat.w = [0.0, 0.0, 0.0]
+  initial sat.a = [0.0, 0.0, 0.0]
+  connect(push.torque, sat.torque) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
 metadata {
-  "_links": {
-    "sat": {
-      "Dyad": {
-        "placement": {
-          "diagram": {"iconName": "default", "x1": 20, "y1": 20, "x2": 120, "y2": 120, "rot": 0}
+  "Dyad": {
+    "tests": {
+      "case1": {
+        "stop": 10,
+        "atol": {
+          "sat.w[1]": 1e-05,
+          "sat.w[2]": 1e-05,
+          "sat.w[3]": 1e-05,
+          "sat.a[1]": 1e-05,
+          "sat.a[2]": 1e-05,
+          "sat.a[3]": 1e-05
         },
-        "tags": []
+        "expect": {
+          "final": {
+            "sat.w[1]": 0.1,
+            "sat.w[2]": 0,
+            "sat.w[3]": 0,
+            "sat.a[1]": 0.5,
+            "sat.a[2]": 0,
+            "sat.a[3]": 0
+          }
+        }
       }
     }
   }
@@ -319,6 +159,6 @@ end
 
 analysis TestSatelliteOpenLoopSim
   extends TransientAnalysis(stop = 10.0)
-  model = TestSatelliteOpenLoop()
+  model = TestSatelliteOpenLoop() {}
 relations
 end

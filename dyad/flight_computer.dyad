@@ -1,0 +1,223 @@
+"""
+Flight computer: runs one step of the flight software in `flight/` every cycle.
+
+`backend` chooses which copy of the software flies:
+
+- `"julia"`: the Julia source, called directly
+- `"library"`: the compiled shared library, loaded into the simulation
+- `"process"`: the compiled library in its own process, exchanging bytes
+
+Implemented in `src/flight_computer.jl`.
+"""
+external component FlightComputer@[output clk extends Periodic]
+  "Star tracker attitude quaternion"
+  tracker = [RealInput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 212.5,
+          "x2": 37.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 212.5,
+          "x2": 37.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 when the star tracker measurement can be used"
+  tracker_valid = RealInput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Gyro rate, body axes (rad/s)"
+  gyro = [RealInput@[clk]() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 712.5,
+          "x2": 37.5,
+          "y2": 787.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 712.5,
+          "x2": 37.5,
+          "y2": 787.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Valve on-time for the coming cycle, one per jet (s)"
+  on_time = [RealOutput@[clk]() for i in 1:8] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Estimated attitude quaternion"
+  attitude = [RealOutput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Estimated gyro bias (rad/s)"
+  bias = [RealOutput@[clk]() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Reference attitude quaternion"
+  reference = [RealOutput@[clk]() for i in 1:4] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 587.5,
+          "x2": 1037.5,
+          "y2": 662.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "1 detumble, 2 slew, 3 settle, 4 hold, 5 safe"
+  mode = RealOutput@[clk]() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Which copy of the flight software to run"
+  structural parameter backend::String = "julia"
+relations
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/FlightComputer.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ],
+    "doc": {"behavior": false}
+  }
+}
+end

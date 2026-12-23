@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <path d="M150 500Q500 170 850 500Q500 830 150 500Z" fill="#ffffff" stroke="#334155" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="500" cy="500" r="135" fill="#1e3a8a" stroke="#334155" stroke-width="16"/>
+  <path d="M500 405L527 473L595 500L527 527L500 595L473 527L405 500L473 473Z" fill="#f59e0b"/>
+  <path d="M230 180L247 223L290 240L247 257L230 300L213 257L170 240L213 223Z" fill="#f59e0b"/>
+  <path d="M770 155L791 209L845 230L791 251L770 305L749 251L695 230L749 209Z" fill="#f59e0b"/>
+  <path d="M790 715L805 755L845 770L805 785L790 825L775 785L735 770L775 755Z" fill="#f59e0b"/>
+  <path d="M210 735L223 767L255 780L223 793L210 825L197 793L165 780L197 767Z" fill="#f59e0b"/>
+</svg>

@@ -6,6 +6,10 @@
 
 @doc Markdown.doc"""
    TestFullGNC(; name, __overrides)
+
+The introductory loop, in continuous time with ideal torque: guidance plans a turn of
+20 degrees in roll, 10 in pitch and 30 in yaw; the observer estimates the rates nobody
+measures; the controller closes the loop.
 """
 @component function TestFullGNC(; name = nothing, __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
@@ -51,24 +55,18 @@
   __constants = Any[]
 
   ### Components
-  # Subcomponent sat of type SatelliteGNC.SatelliteBody
-  __sub_sat_overrides = __pop_subcomponent_overrides!(__overrides, "sat")
-  push!(__systems, @named sat = SatelliteGNC.SatelliteBody(; Ixx=Float64(10.0), Iyy=Float64(8.0), Izz=Float64(6.0), __overrides = __sub_sat_overrides))
-  # Subcomponent traj_phi of type SatelliteGNC.TrapezoidalProfile
-  __sub_traj_phi_overrides = __pop_subcomponent_overrides!(__overrides, "traj_phi")
-  push!(__systems, @named traj_phi = SatelliteGNC.TrapezoidalProfile(; target_angle=0.3491, w_max=0.0349, a_max=0.00873, __overrides = __sub_traj_phi_overrides))
-  # Subcomponent traj_theta of type SatelliteGNC.TrapezoidalProfile
-  __sub_traj_theta_overrides = __pop_subcomponent_overrides!(__overrides, "traj_theta")
-  push!(__systems, @named traj_theta = SatelliteGNC.TrapezoidalProfile(; target_angle=0.1745, w_max=0.0349, a_max=0.00873, __overrides = __sub_traj_theta_overrides))
-  # Subcomponent traj_psi of type SatelliteGNC.TrapezoidalProfile
-  __sub_traj_psi_overrides = __pop_subcomponent_overrides!(__overrides, "traj_psi")
-  push!(__systems, @named traj_psi = SatelliteGNC.TrapezoidalProfile(; target_angle=0.5236, w_max=0.0349, a_max=0.00873, __overrides = __sub_traj_psi_overrides))
+  # Subcomponent profile of type SatelliteGNC.TrapezoidalProfile
+  __sub_profile_overrides = __pop_subcomponent_overrides!(__overrides, "profile")
+  push!(__systems, @named profile = SatelliteGNC.TrapezoidalProfile(; __overrides = __sub_profile_overrides))
   # Subcomponent obs of type SatelliteGNC.LuenbergerObserver
   __sub_obs_overrides = __pop_subcomponent_overrides!(__overrides, "obs")
-  push!(__systems, @named obs = SatelliteGNC.LuenbergerObserver(; Ixx=Float64(10.0), Iyy=Float64(8.0), Izz=Float64(6.0), p=Float64(2.0), La_x=Float64(4.0), La_y=Float64(4.0), La_z=Float64(4.0), Lw_x=Float64(40.0), Lw_y=Float64(32.0), Lw_z=Float64(24.0), __overrides = __sub_obs_overrides))
+  push!(__systems, @named obs = SatelliteGNC.LuenbergerObserver(; __overrides = __sub_obs_overrides))
   # Subcomponent ctrl of type SatelliteGNC.AttitudeController
   __sub_ctrl_overrides = __pop_subcomponent_overrides!(__overrides, "ctrl")
-  push!(__systems, @named ctrl = SatelliteGNC.AttitudeController(; Kp_x=Float64(5.0), Kd_x=Float64(20.0), Kp_y=Float64(4.0), Kd_y=Float64(16.0), Kp_z=Float64(3.0), Kd_z=Float64(12.0), Ixx_ff=Float64(10.0), Iyy_ff=Float64(8.0), Izz_ff=Float64(6.0), __overrides = __sub_ctrl_overrides))
+  push!(__systems, @named ctrl = SatelliteGNC.AttitudeController(; __overrides = __sub_ctrl_overrides))
+  # Subcomponent sat of type SatelliteGNC.SatelliteBody
+  __sub_sat_overrides = __pop_subcomponent_overrides!(__overrides, "sat")
+  push!(__systems, @named sat = SatelliteGNC.SatelliteBody(; __overrides = __sub_sat_overrides))
 
   ### Check there are no unmatched overrides
   isempty(__overrides) || throw(ArgumentError("overrides: [$(join(keys(__overrides), ", "))] don't match names found in model. These names may exist in the model but could have been conditionally excluded. Override keys are dotted paths as written in Dyad source (e.g. inner.rate)."))
@@ -76,47 +74,21 @@
   ### Guesses
 
   ### Initialization Equations
-  push!(__initialization_eqs, sat.wx ~ 0.0)
-  push!(__initialization_eqs, sat.wy ~ 0.0)
-  push!(__initialization_eqs, sat.wz ~ 0.0)
-  push!(__initialization_eqs, sat.phi ~ 0.0)
-  push!(__initialization_eqs, sat.theta ~ 0.0)
-  push!(__initialization_eqs, sat.psi ~ 0.0)
-  push!(__initialization_eqs, obs.phi_est ~ 0.0)
-  push!(__initialization_eqs, obs.theta_est ~ 0.0)
-  push!(__initialization_eqs, obs.psi_est ~ 0.0)
-  push!(__initialization_eqs, obs.wx_est ~ 0.0)
-  push!(__initialization_eqs, obs.wy_est ~ 0.0)
-  push!(__initialization_eqs, obs.wz_est ~ 0.0)
+  push!(__initialization_eqs, sat.w ~ [0.0, 0.0, 0.0])
+  push!(__initialization_eqs, sat.a ~ [0.0, 0.0, 0.0])
+  push!(__initialization_eqs, obs.a ~ [0.0, 0.0, 0.0])
+  push!(__initialization_eqs, obs.w ~ [0.0, 0.0, 0.0])
 
   ### Assertions
   __assertions = []
 
   ### Equations
-  push!(__eqs, connect(traj_phi.angle_ref, ctrl.phi_ref))
-  push!(__eqs, connect(traj_theta.angle_ref, ctrl.theta_ref))
-  push!(__eqs, connect(traj_psi.angle_ref, ctrl.psi_ref))
-  push!(__eqs, connect(traj_phi.rate_ref, ctrl.wx_ref))
-  push!(__eqs, connect(traj_theta.rate_ref, ctrl.wy_ref))
-  push!(__eqs, connect(traj_psi.rate_ref, ctrl.wz_ref))
-  push!(__eqs, connect(traj_phi.accel_ref, ctrl.ax_ff))
-  push!(__eqs, connect(traj_theta.accel_ref, ctrl.ay_ff))
-  push!(__eqs, connect(traj_psi.accel_ref, ctrl.az_ff))
-  push!(__eqs, connect(sat.phi_out, ctrl.phi_meas))
-  push!(__eqs, connect(sat.theta_out, ctrl.theta_meas))
-  push!(__eqs, connect(sat.psi_out, ctrl.psi_meas))
-  push!(__eqs, connect(obs.wx_hat, ctrl.wx_meas))
-  push!(__eqs, connect(obs.wy_hat, ctrl.wy_meas))
-  push!(__eqs, connect(obs.wz_hat, ctrl.wz_meas))
-  push!(__eqs, connect(sat.phi_out, obs.phi_meas))
-  push!(__eqs, connect(sat.theta_out, obs.theta_meas))
-  push!(__eqs, connect(sat.psi_out, obs.psi_meas))
-  push!(__eqs, connect(ctrl.tau_x, sat.tau_x))
-  push!(__eqs, connect(ctrl.tau_y, sat.tau_y))
-  push!(__eqs, connect(ctrl.tau_z, sat.tau_z))
-  push!(__eqs, connect(ctrl.tau_x, obs.tau_x))
-  push!(__eqs, connect(ctrl.tau_y, obs.tau_y))
-  push!(__eqs, connect(ctrl.tau_z, obs.tau_z))
+  push!(__eqs, connect(profile.angle, ctrl.angle_ref))
+  push!(__eqs, connect(profile.rate, ctrl.rate_ref))
+  push!(__eqs, connect(profile.accel, ctrl.accel_ref))
+  push!(__eqs, connect(ctrl.torque, sat.torque, obs.torque))
+  push!(__eqs, connect(sat.angles, ctrl.angles, obs.angles))
+  push!(__eqs, connect(obs.rate_hat, ctrl.rate))
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)

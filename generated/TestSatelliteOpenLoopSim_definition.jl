@@ -184,6 +184,7 @@ export TestSatelliteOpenLoopSim__System
   var"maxiters"::Int = 0
   # Solve the model's linear algebraic loops inline during compilation. Turn this off if compilation fails because the equations have a cycle.
   var"inline_linear_sccs"::Bool = true
+  # A constant 0.1 N m about roll for 10 s, from rest: rate 0.1 rad/s, angle 0.5 rad.
   var"model"::Union{Nothing, System} = SatelliteGNC.TestSatelliteOpenLoop(; name=:TestSatelliteOpenLoop)
   __system::System = TestSatelliteOpenLoopSim__System(; name, var"alg"=var"alg", var"start"=var"start", var"stop"=var"stop", var"abstol"=var"abstol", var"reltol"=var"reltol", var"saveat"=var"saveat", var"dtmax"=var"dtmax", var"dt"=var"dt", var"tstops"=var"tstops", var"automatic_discontinuity_detection"=var"automatic_discontinuity_detection", var"optimize"=var"optimize", var"progress"=var"progress", var"respecialize"=var"respecialize", var"specialization"=var"specialization", var"verbose"=var"verbose", var"log_file"=var"log_file", var"maxiters"=var"maxiters", var"inline_linear_sccs"=var"inline_linear_sccs")
 end

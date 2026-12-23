@@ -1,0 +1,139 @@
+"Reads `n` continuous signals at every tick of the clock. Implemented in `src/clock_crossings.jl`."
+external component SignalSampler@[input cont extends Continuous, input clk extends Discrete]
+  "Continuous signals"
+  u = [RealInput@[cont]() for i in 1:n] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Their values at the latest tick"
+  y = [RealOutput@[clk]() for i in 1:n] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Number of signals"
+  structural parameter n::Integer = 3
+relations
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/SignalSampler.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ],
+    "doc": {"behavior": false}
+  }
+}
+end
+
+"Keeps `n` clocked signals constant from one tick to the next. Implemented in `src/clock_crossings.jl`."
+external component SignalHold@[input clk extends Discrete, input cont extends Continuous]
+  "Clocked signals"
+  u = [RealInput@[clk]() for i in 1:n] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "The same signals, held between ticks"
+  y = [RealOutput@[cont]() for i in 1:n] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Number of signals"
+  structural parameter n::Integer = 3
+relations
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/SignalHold.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ],
+    "doc": {"behavior": false}
+  }
+}
+end

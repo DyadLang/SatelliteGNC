@@ -1,0 +1,97 @@
+"Constant target angles, with zero reference rate and acceleration."
+component StepCommand
+  "Target angles (rad)"
+  angle = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Zero (rad/s)"
+  zero_rate = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Zero (rad/s^2)"
+  zero_accel = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Target angles (rad)"
+  parameter value::Real[3] = [0.0, 0.0, 0.0]
+relations
+  for i in 1:3
+    angle[i] = value[i]
+    zero_rate[i] = 0
+    zero_accel[i] = 0
+  end
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/StepCommand.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ]
+  }
+}
+end

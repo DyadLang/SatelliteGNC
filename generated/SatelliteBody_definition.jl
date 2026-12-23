@@ -5,50 +5,33 @@
 
 
 @doc Markdown.doc"""
-   SatelliteBody(; name, Ixx, Iyy, Izz, __overrides)
+   SatelliteBody(; name, J, __overrides)
 
+Rigid spacecraft that only rotates, for the introductory loop.
 
-3-axis rigid body satellite dynamics.
-
-Euler's rotational equations of motion for a rigid body with principal-axis
-inertia (Ixx, Iyy, Izz), coupled with 3-2-1 Euler angle kinematics
-(yaw-pitch-roll).
-
-Inputs: 3 torque components in the body frame.
-Outputs: 3 Euler angles (roll φ, pitch θ, yaw ψ) and 3 angular velocities.
+Euler's equations about the principal axes, with attitude as roll, pitch and yaw
+(3-2-1 order). The products of rates couple the axes when several turn at once.
 
 ## Parameters:
 
 | Name         | Description                         | Units  |   Default value |
 | ------------ | ----------------------------------- | ------ | --------------- |
-| `Ixx`         | Principal moments of inertia                         | --  |   10.0 |
-| `Iyy`         |                          | --  |   8.0 |
-| `Izz`         |                          | --  |   6.0 |
+| `J`         | Principal moments of inertia (kg m^2)                         | --  |   [10.0, 8.0, 6.0] |
 
 ## Connectors
 
- * `tau_x` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `tau_y` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `tau_z` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `phi_out` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `theta_out` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `psi_out` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `wx_out` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `wy_out` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `wz_out` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `torque` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `angles` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `rate` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
 
 ## Variables
 
 | Name         | Description                         | Units  | 
 | ------------ | ----------------------------------- | ------ |
-| `wx`         | Angular velocities in body frame (rad/s)                         | --  |
-| `wy`         |                          | --  |
-| `wz`         |                          | --  |
-| `phi`         | Euler angles: roll, pitch, yaw (rad)                         | --  |
-| `theta`         |                          | --  |
-| `psi`         |                          | --  |
+| `w`         |                          | --  |
+| `a`         |                          | --  |
 """
-@component function SatelliteBody(; name = nothing, var"Ixx"=Float64(10.0), var"Iyy"=Float64(8.0), var"Izz"=Float64(6.0), __overrides = Dict{String, Any}())
+@component function SatelliteBody(; name = nothing, var"J"=[Float64(10.0), Float64(8.0), Float64(6.0)], __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -67,9 +50,7 @@ Outputs: 3 Euler angles (roll φ, pitch θ, yaw ψ) and 3 angular velocities.
   __bindings = Dict{Symbolics.SymbolicT, Symbolics.SymbolicT}()
 
   ### Keyword argument overrides
-  haskey(__overrides, "Ixx") && (Ixx = pop!(__overrides, "Ixx"))
-  haskey(__overrides, "Iyy") && (Iyy = pop!(__overrides, "Iyy"))
-  haskey(__overrides, "Izz") && (Izz = pop!(__overrides, "Izz"))
+  haskey(__overrides, "J") && (J = pop!(__overrides, "J"))
 
   ### Structural Parameters (functions)
 
@@ -84,56 +65,28 @@ Outputs: 3 Euler angles (roll φ, pitch θ, yaw ψ) and 3 angular velocities.
   ### Deferred assignment (default values that depend on final parameters)
 
   ### Symbolic Parameters
-  __local__Ixx = Ixx
-  append!(__params, @parameters (Ixx::Real), [description = "Principal moments of inertia"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Ixx, __local__Ixx)
-  __local__Iyy = Iyy
-  append!(__params, @parameters (Iyy::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Iyy, __local__Iyy)
-  __local__Izz = Izz
-  append!(__params, @parameters (Izz::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Izz, __local__Izz)
+  __local__J = J
+  append!(__params, @parameters (J[1:3]::Real), [description = "Principal moments of inertia (kg m^2)"])
+  __dyad_seed_parameter!(__initial_conditions, __bindings, J, __local__J)
 
   ### Final Parameters (assignments)
 
   ### Final Path Parameters
-  append!(__vars, @variables (tau_x(t)::Real), [input = true])
-  append!(__vars, @variables (tau_y(t)::Real), [input = true])
-  append!(__vars, @variables (tau_z(t)::Real), [input = true])
-  append!(__vars, @variables (phi_out(t)::Real), [output = true])
-  append!(__vars, @variables (theta_out(t)::Real), [output = true])
-  append!(__vars, @variables (psi_out(t)::Real), [output = true])
-  append!(__vars, @variables (wx_out(t)::Real), [output = true])
-  append!(__vars, @variables (wy_out(t)::Real), [output = true])
-  append!(__vars, @variables (wz_out(t)::Real), [output = true])
+  append!(__vars, @variables (torque(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (angles(t)[1:3]::Real), [output = true])
+  append!(__vars, @variables (rate(t)[1:3]::Real), [output = true])
 
   ### Variables (declarations)
-  append!(__vars, @variables (wx(t)::Real), [description = "Angular velocities in body frame (rad/s)"])
-  append!(__vars, @variables (wy(t)::Real))
-  append!(__vars, @variables (wz(t)::Real))
-  append!(__vars, @variables (phi(t)::Real), [description = "Euler angles: roll, pitch, yaw (rad)"])
-  append!(__vars, @variables (theta(t)::Real))
-  append!(__vars, @variables (psi(t)::Real))
+  append!(__vars, @variables (w(t)[1:3]::Real))
+  append!(__vars, @variables (a(t)[1:3]::Real))
 
   ### Variables (assignments)
-  __ovr_wx = pop!(__overrides, "wx", nothing); isnothing(__ovr_wx) || push!(__eqs, wx ~ __ovr_wx)
-  __ovr_wx__initial = pop!(__overrides, "wx.initial", nothing); isnothing(__ovr_wx__initial) || (__initial_conditions[wx] = __ovr_wx__initial)
-  __ovr_wx__guess = pop!(__overrides, "wx.guess", nothing)
-  __ovr_wy = pop!(__overrides, "wy", nothing); isnothing(__ovr_wy) || push!(__eqs, wy ~ __ovr_wy)
-  __ovr_wy__initial = pop!(__overrides, "wy.initial", nothing); isnothing(__ovr_wy__initial) || (__initial_conditions[wy] = __ovr_wy__initial)
-  __ovr_wy__guess = pop!(__overrides, "wy.guess", nothing)
-  __ovr_wz = pop!(__overrides, "wz", nothing); isnothing(__ovr_wz) || push!(__eqs, wz ~ __ovr_wz)
-  __ovr_wz__initial = pop!(__overrides, "wz.initial", nothing); isnothing(__ovr_wz__initial) || (__initial_conditions[wz] = __ovr_wz__initial)
-  __ovr_wz__guess = pop!(__overrides, "wz.guess", nothing)
-  __ovr_phi = pop!(__overrides, "phi", nothing); isnothing(__ovr_phi) || push!(__eqs, phi ~ __ovr_phi)
-  __ovr_phi__initial = pop!(__overrides, "phi.initial", nothing); isnothing(__ovr_phi__initial) || (__initial_conditions[phi] = __ovr_phi__initial)
-  __ovr_phi__guess = pop!(__overrides, "phi.guess", nothing)
-  __ovr_theta = pop!(__overrides, "theta", nothing); isnothing(__ovr_theta) || push!(__eqs, theta ~ __ovr_theta)
-  __ovr_theta__initial = pop!(__overrides, "theta.initial", nothing); isnothing(__ovr_theta__initial) || (__initial_conditions[theta] = __ovr_theta__initial)
-  __ovr_theta__guess = pop!(__overrides, "theta.guess", nothing)
-  __ovr_psi = pop!(__overrides, "psi", nothing); isnothing(__ovr_psi) || push!(__eqs, psi ~ __ovr_psi)
-  __ovr_psi__initial = pop!(__overrides, "psi.initial", nothing); isnothing(__ovr_psi__initial) || (__initial_conditions[psi] = __ovr_psi__initial)
-  __ovr_psi__guess = pop!(__overrides, "psi.guess", nothing)
+  __ovr_w = pop!(__overrides, "w", nothing); isnothing(__ovr_w) || push!(__eqs, w ~ __ovr_w)
+  __ovr_w__initial = pop!(__overrides, "w.initial", nothing); isnothing(__ovr_w__initial) || (__initial_conditions[w] = __ovr_w__initial)
+  __ovr_w__guess = pop!(__overrides, "w.guess", nothing)
+  __ovr_a = pop!(__overrides, "a", nothing); isnothing(__ovr_a) || push!(__eqs, a ~ __ovr_a)
+  __ovr_a__initial = pop!(__overrides, "a.initial", nothing); isnothing(__ovr_a__initial) || (__initial_conditions[a] = __ovr_a__initial)
+  __ovr_a__guess = pop!(__overrides, "a.guess", nothing)
 
   ### Constants
   __constants = Any[]
@@ -144,12 +97,8 @@ Outputs: 3 Euler angles (roll φ, pitch θ, yaw ψ) and 3 angular velocities.
   isempty(__overrides) || throw(ArgumentError("overrides: [$(join(keys(__overrides), ", "))] don't match names found in model. These names may exist in the model but could have been conditionally excluded. Override keys are dotted paths as written in Dyad source (e.g. inner.rate)."))
 
   ### Guesses
-  isnothing(__ovr_wx__guess) || (__guesses[wx] = __ovr_wx__guess)
-  isnothing(__ovr_wy__guess) || (__guesses[wy] = __ovr_wy__guess)
-  isnothing(__ovr_wz__guess) || (__guesses[wz] = __ovr_wz__guess)
-  isnothing(__ovr_phi__guess) || (__guesses[phi] = __ovr_phi__guess)
-  isnothing(__ovr_theta__guess) || (__guesses[theta] = __ovr_theta__guess)
-  isnothing(__ovr_psi__guess) || (__guesses[psi] = __ovr_psi__guess)
+  isnothing(__ovr_w__guess) || (__guesses[w] = __ovr_w__guess)
+  isnothing(__ovr_a__guess) || (__guesses[a] = __ovr_a__guess)
 
   ### Initialization Equations
 
@@ -157,18 +106,18 @@ Outputs: 3 Euler angles (roll φ, pitch θ, yaw ψ) and 3 angular velocities.
   __assertions = []
 
   ### Equations
-  push!(__eqs, Ixx * ModelingToolkit.D_nounits(wx) ~ tau_x + (Iyy - Izz) * wy * wz)
-  push!(__eqs, Iyy * ModelingToolkit.D_nounits(wy) ~ tau_y + (Izz - Ixx) * wz * wx)
-  push!(__eqs, Izz * ModelingToolkit.D_nounits(wz) ~ tau_z + (Ixx - Iyy) * wx * wy)
-  push!(__eqs, ModelingToolkit.D_nounits(phi) ~ wx + (wy * sin(phi) + wz * cos(phi)) * tan(theta))
-  push!(__eqs, ModelingToolkit.D_nounits(theta) ~ wy * cos(phi) - wz * sin(phi))
-  push!(__eqs, ModelingToolkit.D_nounits(psi) ~ (wy * sin(phi) + wz * cos(phi)) / cos(theta))
-  push!(__eqs, phi_out ~ phi)
-  push!(__eqs, theta_out ~ theta)
-  push!(__eqs, psi_out ~ psi)
-  push!(__eqs, wx_out ~ wx)
-  push!(__eqs, wy_out ~ wy)
-  push!(__eqs, wz_out ~ wz)
+  push!(__eqs, J[1] * ModelingToolkit.D_nounits(w[1]) ~ torque[1] + (J[2] - J[3]) * w[2] * w[3])
+  push!(__eqs, J[2] * ModelingToolkit.D_nounits(w[2]) ~ torque[2] + (J[3] - J[1]) * w[3] * w[1])
+  push!(__eqs, J[3] * ModelingToolkit.D_nounits(w[3]) ~ torque[3] + (J[1] - J[2]) * w[1] * w[2])
+  push!(__eqs, ModelingToolkit.D_nounits(a[1]) ~ w[1] + (w[2] * sin(a[1]) + w[3] * cos(a[1])) * tan(a[2]))
+  push!(__eqs, ModelingToolkit.D_nounits(a[2]) ~ w[2] * cos(a[1]) - w[3] * sin(a[1]))
+  push!(__eqs, ModelingToolkit.D_nounits(a[3]) ~ (w[2] * sin(a[1]) + w[3] * cos(a[1])) / cos(a[2]))
+
+  ### Control Structures
+  for i in 1:3
+    push!(__eqs, angles[i] ~ a[i])
+    push!(__eqs, rate[i] ~ w[i])
+  end
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)

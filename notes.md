@@ -1,4 +1,7 @@
-# 3-DOF Satellite Attitude GNC Closed-Loop System
+# The simple loop: attitude control with ideal torque
+
+These notes cover `TestFullGNC`. The full mission is described in
+[`docs/algorithm_description.md`](./docs/algorithm_description.md).
 
 ## Overview
 
@@ -27,12 +30,12 @@ significant during multi-axis maneuvers when angular rates are non-negligible
 simultaneously.
 
 The plant has 6 differential states: 3 angular velocities (ωx, ωy, ωz) and 3
-Euler angles (φ, θ, ψ). Inertia parameters are representative of a CubeSat-class
-platform (Ixx = 10, Iyy = 8, Izz = 6 kg·m²).
+Euler angles (φ, θ, ψ). Inertia parameters are those of the 60 kg satellite in the full
+mission (Ixx = 10, Iyy = 8, Izz = 6 kg·m²).
 
 ## Guidance: Trapezoidal Velocity Profile
 
-Each axis has an independent rest-to-rest slew profile that respects rate and
+`TrapezoidalProfile` gives each axis its own rest-to-rest slew profile that respects rate and
 acceleration constraints:
 
 - `ω_max` = 0.0349 rad/s (2°/s)
@@ -106,7 +109,7 @@ is unavailable, noisy, or reserved for high-rate modes.
 ## Signal Flow
 
 ```text
-[Trapezoidal Profiles ×3]
+[Trapezoidal Profile]
         │ angle_ref, rate_ref, accel_ref
         ▼
 [Attitude Controller] ◄── estimated rates ── [Luenberger Observer]

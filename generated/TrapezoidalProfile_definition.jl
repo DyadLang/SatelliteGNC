@@ -5,38 +5,26 @@
 
 
 @doc Markdown.doc"""
-   TrapezoidalProfile(; name, target_angle, w_max, a_max, __overrides)
+   TrapezoidalProfile(; name, target, w_max, a_max, __overrides)
 
-
-Single-axis trapezoidal velocity profile for rest-to-rest slew maneuvers.
-
-Generates a smooth reference trajectory that respects maximum angular rate
-and maximum angular acceleration constraints. Standard in spacecraft AOCS
-(ESA ECSS-E-ST-60-30C, NASA GSFC flight software).
-
-Profile phases:
-  1. Accelerate at +a_max until w_max
-  2. Coast at w_max
-  3. Decelerate at -a_max to rest
-
-Outputs both the reference angle and reference angular rate for use
-by a tracking controller.
+Reference motion for a rest-to-rest turn about three axes at once: each axis speeds up
+at `a_max`, coasts at `w_max`, then slows to a stop at its target.
 
 ## Parameters:
 
 | Name         | Description                         | Units  |   Default value |
 | ------------ | ----------------------------------- | ------ | --------------- |
-| `target_angle`         | Target slew angle (rad)                         | --  |   0.35 |
-| `w_max`         | Maximum angular rate (rad/s)                         | --  |   0.035 |
-| `a_max`         | Maximum angular acceleration (rad/s^2)                         | --  |   0.0087 |
+| `target`         | Target angles (rad)                         | --  |   [0.3491, 0.1745, 0.5236] |
+| `w_max`         | Highest rate                         | rad/s  |   0.0349 |
+| `a_max`         | Highest acceleration                         | rad/s2  |   0.00873 |
 
 ## Connectors
 
- * `angle_ref` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `rate_ref` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `accel_ref` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `angle` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `rate` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `accel` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
 """
-@component function TrapezoidalProfile(; name = nothing, var"target_angle"=0.35, var"w_max"=0.035, var"a_max"=0.0087, __overrides = Dict{String, Any}())
+@component function TrapezoidalProfile(; name = nothing, var"target"=[0.3491, 0.1745, 0.5236], var"w_max"=0.0349, var"a_max"=0.00873, __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -55,7 +43,7 @@ by a tracking controller.
   __bindings = Dict{Symbolics.SymbolicT, Symbolics.SymbolicT}()
 
   ### Keyword argument overrides
-  haskey(__overrides, "target_angle") && (target_angle = pop!(__overrides, "target_angle"))
+  haskey(__overrides, "target") && (target = pop!(__overrides, "target"))
   haskey(__overrides, "w_max") && (w_max = pop!(__overrides, "w_max"))
   haskey(__overrides, "a_max") && (a_max = pop!(__overrides, "a_max"))
 
@@ -72,22 +60,22 @@ by a tracking controller.
   ### Deferred assignment (default values that depend on final parameters)
 
   ### Symbolic Parameters
-  __local__target_angle = target_angle
-  append!(__params, @parameters (target_angle::Real), [description = "Target slew angle (rad)"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, target_angle, __local__target_angle)
+  __local__target = target
+  append!(__params, @parameters (target[1:3]::Real), [description = "Target angles (rad)"])
+  __dyad_seed_parameter!(__initial_conditions, __bindings, target, __local__target)
   __local__w_max = w_max
-  append!(__params, @parameters (w_max::Real), [description = "Maximum angular rate (rad/s)"])
+  append!(__params, @parameters (w_max::Real), [description = "Highest rate"])
   __dyad_seed_parameter!(__initial_conditions, __bindings, w_max, __local__w_max)
   __local__a_max = a_max
-  append!(__params, @parameters (a_max::Real), [description = "Maximum angular acceleration (rad/s^2)"])
+  append!(__params, @parameters (a_max::Real), [description = "Highest acceleration"])
   __dyad_seed_parameter!(__initial_conditions, __bindings, a_max, __local__a_max)
 
   ### Final Parameters (assignments)
 
   ### Final Path Parameters
-  append!(__vars, @variables (angle_ref(t)::Real), [output = true])
-  append!(__vars, @variables (rate_ref(t)::Real), [output = true])
-  append!(__vars, @variables (accel_ref(t)::Real), [output = true])
+  append!(__vars, @variables (angle(t)[1:3]::Real), [output = true])
+  append!(__vars, @variables (rate(t)[1:3]::Real), [output = true])
+  append!(__vars, @variables (accel(t)[1:3]::Real), [output = true])
 
   ### Variables (declarations)
 
@@ -109,9 +97,13 @@ by a tracking controller.
   __assertions = []
 
   ### Equations
-  push!(__eqs, angle_ref ~ SatelliteGNC.trapz_angle_ref(t, target_angle, w_max, a_max))
-  push!(__eqs, rate_ref ~ SatelliteGNC.trapz_rate_ref(t, target_angle, w_max, a_max))
-  push!(__eqs, accel_ref ~ SatelliteGNC.trapz_accel_ref(t, target_angle, w_max, a_max))
+
+  ### Control Structures
+  for i in 1:3
+    push!(__eqs, angle[i] ~ SatelliteGNC.trapz_angle_ref(t, target[i], w_max, a_max))
+    push!(__eqs, rate[i] ~ SatelliteGNC.trapz_rate_ref(t, target[i], w_max, a_max))
+    push!(__eqs, accel[i] ~ SatelliteGNC.trapz_accel_ref(t, target[i], w_max, a_max))
+  end
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)

@@ -5,17 +5,11 @@
 
 
 @doc Markdown.doc"""
-   TestSatelliteClosedLoop(; name, phi_cmd, theta_cmd, psi_cmd, __overrides)
+   TestSatelliteClosedLoop(; name, __overrides)
 
-## Parameters:
-
-| Name         | Description                         | Units  |   Default value |
-| ------------ | ----------------------------------- | ------ | --------------- |
-| `phi_cmd`         | Reference angles (rad)                         | --  |   0.1745 |
-| `theta_cmd`         |                          | --  |   0.0873 |
-| `psi_cmd`         |                          | --  |   0.2618 |
+The controller turns the spacecraft to 10, 5 and 15 degrees using true angles and rates.
 """
-@component function TestSatelliteClosedLoop(; name = nothing, var"phi_cmd"=0.1745, var"theta_cmd"=0.0873, var"psi_cmd"=0.2618, __overrides = Dict{String, Any}())
+@component function TestSatelliteClosedLoop(; name = nothing, __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -33,11 +27,6 @@
   __eqs = Equation[]
   __bindings = Dict{Symbolics.SymbolicT, Symbolics.SymbolicT}()
 
-  ### Keyword argument overrides
-  haskey(__overrides, "phi_cmd") && (phi_cmd = pop!(__overrides, "phi_cmd"))
-  haskey(__overrides, "theta_cmd") && (theta_cmd = pop!(__overrides, "theta_cmd"))
-  haskey(__overrides, "psi_cmd") && (psi_cmd = pop!(__overrides, "psi_cmd"))
-
   ### Structural Parameters (functions)
 
   ### Structural Parameters (Final)
@@ -51,15 +40,6 @@
   ### Deferred assignment (default values that depend on final parameters)
 
   ### Symbolic Parameters
-  __local__phi_cmd = phi_cmd
-  append!(__params, @parameters (phi_cmd::Real), [description = "Reference angles (rad)"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, phi_cmd, __local__phi_cmd)
-  __local__theta_cmd = theta_cmd
-  append!(__params, @parameters (theta_cmd::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, theta_cmd, __local__theta_cmd)
-  __local__psi_cmd = psi_cmd
-  append!(__params, @parameters (psi_cmd::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, psi_cmd, __local__psi_cmd)
 
   ### Final Parameters (assignments)
 
@@ -75,10 +55,13 @@
   ### Components
   # Subcomponent sat of type SatelliteGNC.SatelliteBody
   __sub_sat_overrides = __pop_subcomponent_overrides!(__overrides, "sat")
-  push!(__systems, @named sat = SatelliteGNC.SatelliteBody(; Ixx=Float64(10.0), Iyy=Float64(8.0), Izz=Float64(6.0), __overrides = __sub_sat_overrides))
+  push!(__systems, @named sat = SatelliteGNC.SatelliteBody(; __overrides = __sub_sat_overrides))
   # Subcomponent ctrl of type SatelliteGNC.AttitudeController
   __sub_ctrl_overrides = __pop_subcomponent_overrides!(__overrides, "ctrl")
-  push!(__systems, @named ctrl = SatelliteGNC.AttitudeController(; Kp_x=Float64(5.0), Kd_x=Float64(20.0), Kp_y=Float64(4.0), Kd_y=Float64(16.0), Kp_z=Float64(3.0), Kd_z=Float64(12.0), __overrides = __sub_ctrl_overrides))
+  push!(__systems, @named ctrl = SatelliteGNC.AttitudeController(; __overrides = __sub_ctrl_overrides))
+  # Subcomponent goal of type SatelliteGNC.StepCommand
+  __sub_goal_overrides = __pop_subcomponent_overrides!(__overrides, "goal")
+  push!(__systems, @named goal = SatelliteGNC.StepCommand(; value=[0.1745, 0.0873, 0.2618], __overrides = __sub_goal_overrides))
 
   ### Check there are no unmatched overrides
   isempty(__overrides) || throw(ArgumentError("overrides: [$(join(keys(__overrides), ", "))] don't match names found in model. These names may exist in the model but could have been conditionally excluded. Override keys are dotted paths as written in Dyad source (e.g. inner.rate)."))
@@ -86,35 +69,19 @@
   ### Guesses
 
   ### Initialization Equations
-  push!(__initialization_eqs, sat.wx ~ 0.0)
-  push!(__initialization_eqs, sat.wy ~ 0.0)
-  push!(__initialization_eqs, sat.wz ~ 0.0)
-  push!(__initialization_eqs, sat.phi ~ 0.0)
-  push!(__initialization_eqs, sat.theta ~ 0.0)
-  push!(__initialization_eqs, sat.psi ~ 0.0)
+  push!(__initialization_eqs, sat.w ~ [0.0, 0.0, 0.0])
+  push!(__initialization_eqs, sat.a ~ [0.0, 0.0, 0.0])
 
   ### Assertions
   __assertions = []
 
   ### Equations
-  push!(__eqs, ctrl.phi_ref ~ phi_cmd)
-  push!(__eqs, ctrl.theta_ref ~ theta_cmd)
-  push!(__eqs, ctrl.psi_ref ~ psi_cmd)
-  push!(__eqs, ctrl.wx_ref ~ 0.0)
-  push!(__eqs, ctrl.wy_ref ~ 0.0)
-  push!(__eqs, ctrl.wz_ref ~ 0.0)
-  push!(__eqs, ctrl.ax_ff ~ 0.0)
-  push!(__eqs, ctrl.ay_ff ~ 0.0)
-  push!(__eqs, ctrl.az_ff ~ 0.0)
-  push!(__eqs, connect(sat.phi_out, ctrl.phi_meas))
-  push!(__eqs, connect(sat.theta_out, ctrl.theta_meas))
-  push!(__eqs, connect(sat.psi_out, ctrl.psi_meas))
-  push!(__eqs, connect(sat.wx_out, ctrl.wx_meas))
-  push!(__eqs, connect(sat.wy_out, ctrl.wy_meas))
-  push!(__eqs, connect(sat.wz_out, ctrl.wz_meas))
-  push!(__eqs, connect(ctrl.tau_x, sat.tau_x))
-  push!(__eqs, connect(ctrl.tau_y, sat.tau_y))
-  push!(__eqs, connect(ctrl.tau_z, sat.tau_z))
+  push!(__eqs, connect(goal.angle, ctrl.angle_ref))
+  push!(__eqs, connect(goal.zero_rate, ctrl.rate_ref))
+  push!(__eqs, connect(goal.zero_accel, ctrl.accel_ref))
+  push!(__eqs, connect(ctrl.torque, sat.torque))
+  push!(__eqs, connect(sat.angles, ctrl.angles))
+  push!(__eqs, connect(sat.rate, ctrl.rate))
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)

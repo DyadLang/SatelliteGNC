@@ -1,0 +1,261 @@
+"""
+One thruster. It can only push along `direction`, never pull.
+
+The valve opens once per control cycle for the commanded on-time. The model applies
+the average thrust over the cycle, which carries the same impulse as the pulse.
+"""
+component Thruster
+  "Fraction of the cycle the valve is open"
+  duty = RealInput() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Force on the spacecraft, body axes (N)"
+  force = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 212.5,
+          "x2": 1037.5,
+          "y2": 287.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Torque about the centre of mass, body axes (N m)"
+  torque = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Propellant flow (kg/s)"
+  mdot = RealOutput() {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 712.5,
+          "x2": 1037.5,
+          "y2": 787.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Mounting point, body axes (m)"
+  parameter mount::Real[3] = [0.316228, 0.447214, 0.547723]
+  "Thrust direction, body axes (unit vector)"
+  parameter direction::Real[3] = [-0.784465, -0.588348, -0.196116]
+  "Thrust with the valve open"
+  parameter thrust::Force = 0.5
+  "Specific impulse (s)"
+  parameter isp::Real = 180.0
+  variable push::Force
+relations
+  push = thrust * max(0, min(1, duty))
+  for i in 1:3
+    force[i] = push * direction[i]
+  end
+  torque[1] = push * (mount[2] * direction[3] - mount[3] * direction[2])
+  torque[2] = push * (mount[3] * direction[1] - mount[1] * direction[3])
+  torque[3] = push * (mount[1] * direction[2] - mount[2] * direction[1])
+  mdot = push / (isp * 9.80665)
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/Thruster.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ]
+  }
+}
+end
+
+"""
+Eight one-way thrusters at the corners of the body.
+
+Jets 1-4 and 5-8 sit at opposite corners and push opposite ways, so each pair
+`j`, `j + 4` turns the craft without pushing it along.
+"""
+component ThrusterCluster
+  "Valve on-time in this cycle, one per jet (s)"
+  on_time = [RealInput() for i in 1:8] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": -37.5,
+          "y1": 462.5,
+          "x2": 37.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Total force, body axes (N)"
+  force = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 337.5,
+          "x2": 1037.5,
+          "y2": 412.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Total torque, body axes (N m)"
+  torque = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  jets = [Thruster(mount = [mounts[j, 1], mounts[j, 2], mounts[j, 3]], direction = [directions[j, 1], directions[j, 2], directions[j, 3]], thrust = thrusts[j], isp = isp) for j in 1:8] {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 400, "y1": 400, "x2": 600, "y2": 600, "rot": 0}
+      }
+    }
+  }
+  "Control period (s)"
+  parameter cycle::Time = 0.1
+  "Mounting point of each jet (m)"
+  parameter mounts::Real[8, 3] = SatelliteGNC.jet_mounts()
+  "Thrust direction of each jet"
+  parameter directions::Real[8, 3] = SatelliteGNC.jet_directions()
+  "Thrust of each jet (N)"
+  parameter thrusts::Real[8] = fill(0.5, 8)
+  "Specific impulse (s)"
+  parameter isp::Real = 180.0
+  "Propellant used so far"
+  variable propellant::Mass
+relations
+  initial propellant = 0
+  for j in 1:8
+    jets[j].duty = on_time[j] / cycle
+  end
+  for i in 1:3
+    force[i] = jets[1].force[i] + jets[2].force[i] + jets[3].force[i] + jets[4].force[i] + jets[5].force[i] + jets[6].force[i] + jets[7].force[i] + jets[8].force[i]
+    torque[i] = jets[1].torque[i] + jets[2].torque[i] + jets[3].torque[i] + jets[4].torque[i] + jets[5].torque[i] + jets[6].torque[i] + jets[7].torque[i] + jets[8].torque[i]
+  end
+  der(propellant) = jets[1].mdot + jets[2].mdot + jets[3].mdot + jets[4].mdot + jets[5].mdot + jets[6].mdot + jets[7].mdot + jets[8].mdot
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/ThrusterCluster.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ],
+    "doc": {"behavior": false}
+  }
+}
+end

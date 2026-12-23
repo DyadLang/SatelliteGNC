@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <rect x="330" y="330" width="340" height="340" rx="14" fill="#e2e8f0" stroke="#334155" stroke-width="14"/>
+  <path d="M670 330L740 310L690 260Z" fill="#94a3b8" stroke="#334155" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M755 280L850 150L720 245Z" fill="#fbbf24" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M330 330L260 310L310 260Z" fill="#94a3b8" stroke="#334155" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M245 280L150 150L280 245Z" fill="#fbbf24" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M670 670L740 690L690 740Z" fill="#94a3b8" stroke="#334155" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M755 720L850 850L720 755Z" fill="#fbbf24" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M330 670L260 690L310 740Z" fill="#94a3b8" stroke="#334155" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M245 720L150 850L280 755Z" fill="#fbbf24" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="500" cy="500" r="28" fill="#334155" stroke="#334155" stroke-width="2"/>
+  <path d="M400 500A100 100 0 1 1 500 600" fill="none" stroke="#2563eb" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M500 600L540 565M500 600L540 635" fill="none" stroke="#2563eb" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
