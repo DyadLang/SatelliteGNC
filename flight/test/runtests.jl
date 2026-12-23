@@ -103,6 +103,20 @@ end
     @test maximum(angle_deg(cfg.target, x.q) for x in run.truth[end-200:end]) < 0.05
 end
 
+@testset "New target from the ground" begin
+    goal = G.euler321(-1.0, 0.2, 2.5)
+    at(k) = (cfg, st, in) -> G.gnc_step(cfg, st,
+        st.cycle >= k ? G.FlightInput(in.tracker_q, in.gyro, in.tracker_valid, goal) : in)
+    for k in (150, 500)                # while slewing, and on station
+        run = fly(cfg; duration = 220.0, step = at(k))
+        @test maximum(angle_deg(goal, x.q) for x in run.truth[end-200:end]) < 0.05
+        @test run.outputs[end].mode == G.HOLD
+    end
+    bad = fly(cfg; step = (cfg, st, in) -> G.gnc_step(cfg, st,
+        G.FlightInput(in.tracker_q, in.gyro, in.tracker_valid, G.Quat(NaN, 0, 0, 1))))
+    @test bad.outputs == fly(cfg).outputs                       # a corrupted command is ignored
+end
+
 @testset "Resume from a saved state" begin
     run = fly(cfg)
     st = G.initial_state(cfg)

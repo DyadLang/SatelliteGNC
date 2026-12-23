@@ -12,11 +12,12 @@ mutable struct FlightSession
     state::FlightState
     input::FlightInput
     output::FlightOutput
+    command::Quat                 # target from the ground; all zeros for none
     log::Vector{FlightOutput}     # telemetry, one entry per cycle
     function FlightSession(name = "julia", cfg = FlightConfig())
         st = GNCFlight.initial_state(cfg)
         in = FlightInput(Quat(0, 0, 0, 1), zero(Vec3), 0)
-        new(name, cfg, nothing, st, in, GNCFlight.gnc_step(cfg, st, in)[2], FlightOutput[])
+        new(name, cfg, nothing, st, in, GNCFlight.gnc_step(cfg, st, in)[2], zero(Quat), FlightOutput[])
     end
 end
 
@@ -31,6 +32,7 @@ function begin_session!(s::FlightSession, t)
     isnothing(s.backend) || close_backend(s.backend)
     s.backend = open_backend(s.name)
     s.state = GNCFlight.initial_state(s.cfg)
+    s.command = zero(Quat)
     empty!(s.log)
     1.0
 end
@@ -41,7 +43,7 @@ function end_session!(s::FlightSession)
 end
 
 function tick!(s::FlightSession, q1, q2, q3, q4, valid, g1, g2, g3, ready)
-    s.input = FlightInput(Quat(q1, q2, q3, q4), Vec3(g1, g2, g3), Int64(valid > 0.5))
+    s.input = FlightInput(Quat(q1, q2, q3, q4), Vec3(g1, g2, g3), Int64(valid > 0.5), s.command)
     s.state, s.output = step!(s.backend, s.cfg, s.state, s.input)
     push!(s.log, s.output)
     1.0
