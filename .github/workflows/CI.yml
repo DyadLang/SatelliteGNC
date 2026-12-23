@@ -7,8 +7,13 @@ on:
     tags:
       - "*"
   pull_request:
+  schedule:
+    - cron: "17 3 * * *" # nightly: the full Monte Carlo campaign
+  workflow_dispatch:
 
 env:
+  # Stock Julia for the flight software; the library is trimmed with this exact version.
+  FLIGHT_CHANNEL: "1.13.5"
   JULIA_PKG_SERVER: internal.juliahub.com
   JULIAUP_SERVER: "https://juliahub.com/juliabin"
   JULIA_CHANNEL: dyad-3.6.0
@@ -47,8 +52,42 @@ jobs:
         shell: bash
         run: bash .ci/setup-dyad-cli.sh
 
+      - name: "Install stock Julia for the flight software"
+        run: juliaup add ${{ env.FLIGHT_CHANNEL }}
+
+      - name: "Test the flight software and check it statically (JET, AllocCheck)"
+        env:
+          JULIA_PKG_SERVER: https://pkg.julialang.org
+        run: julia +${{ env.FLIGHT_CHANNEL }} --project=flight -e 'using Pkg; Pkg.test()'
+
+      # Built before the simulation tests, which fly this library and compare it with the
+      # Julia version.
+      - name: "Compile the flight library"
+        env:
+          JULIA_PKG_SERVER: https://pkg.julialang.org
+        run: julia +${{ env.FLIGHT_CHANNEL }} flight/build/build.jl
+
       - name: "Instantiate CI environment"
         run: julia --project=.ci -e 'using Pkg; Pkg.instantiate()'
 
       - name: "Run CI script"
         run: julia --project=.ci .ci/run.jl
+
+      - name: "Monte Carlo verification of the compiled library"
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          julia +${{ env.JULIA_CHANNEL }} --project=. scripts/monte_carlo.jl 1000 4 library
+          cat results/monte_carlo.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Exact package versions behind this run, so that it can be rebuilt later.
+      - name: "Keep manifests, flight library and results"
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gnc-${{ github.sha }}
+          path: |
+            Manifest.toml
+            flight/build/gnc/Manifest.toml
+            flight/build/gnc/lib/libgnc.so
+            results/
+          if-no-files-found: ignore
