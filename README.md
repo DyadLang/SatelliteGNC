@@ -80,6 +80,25 @@ verify(fly(sim, disperse(7)))                   # random satellite number 7
 verify(fly(sim; outage = (15.0, 35.0)))         # star tracker blind for 20 s
 ```
 
+## Fly it live
+
+![The satellite turning to face Earth while the page shows its mode, pointing error and turn rate](./docs/images/live.gif)
+
+```sh
+julia +release flight/build/build.jl                             # once
+julia +dyad-3.6.0 --project=. scripts/fly_live.jl
+```
+
+Then open <http://localhost:8321>. The Dyad model runs as the environment, and the compiled
+flight software flies it from a separate process. In the browser you can:
+
+- click anywhere, Earth or the Sun to point the antenna there;
+- hit the satellite with debris, or blind its star tracker;
+- break thrusters, which the software is not told about.
+
+The page only draws and sends commands, and the server accepts connections from your own
+computer only. If you work on a remote machine, forward port 8321.
+
 ## The flight software
 
 `flight/` is its own package, `GNCFlight`, that depends on neither Dyad nor the simulation.
@@ -147,7 +166,7 @@ A failed case is reproducible from its number alone.
 ## Tests
 
 `Pkg.test()` checks the simple models against known answers, then flies the nominal, varied
-and outage missions. If the library has been built it also checks that the compiled
+and outage missions, and disturbs a live one. If the library has been built it also checks that the compiled
 versions match. The flight package has its own tests. CI runs both, and a
 1000-case campaign every night.
 
@@ -156,6 +175,8 @@ versions match. The flight package has its own tests. CI runs both, and a
 - [`docs/algorithm_description.md`](./docs/algorithm_description.md): the equations and
   numbers behind each part of the flight software
 - [`notes.md`](./notes.md): the simple loop
+- The live view uses [three.js](https://threejs.org) (MIT) and coastlines from
+  [Natural Earth](https://www.naturalearthdata.com) (public domain)
 - [`docs/layout/LAYOUT_NOTES.md`](./docs/layout/LAYOUT_NOTES.md): how the diagrams are laid out
 - The approach follows Nik Descher's JuliaCon 2026 talk,
   [From Design to Orbit: Julia-Powered GNC for GEO Satellites](https://www.youtube.com/watch?v=i4ZV06SoTcM)

@@ -8,7 +8,7 @@ struct FlightConfig
     kd::Vec3                    # N m/(rad/s)
     slew_rate::Float64          # rad/s
     slew_accel::Float64         # rad/s^2
-    target::Quat
+    target::Quat                # until the ground sends another
     gyro_sigma::Float64         # rate noise per sample, rad/s
     bias_walk_sigma::Float64    # bias random walk, rad/s/sqrt(s)
     tracker_sigma::Float64      # star tracker noise per axis, rad
@@ -39,7 +39,9 @@ struct FlightInput
     tracker_q::Quat
     gyro::Vec3                  # rad/s, includes the unknown bias
     tracker_valid::Int64        # 0 when the star tracker has no solution
+    command::Quat               # target sent from the ground; all zeros for none
 end
+FlightInput(q, gyro, valid) = FlightInput(q, gyro, valid, zero(Quat))
 
 "Everything the software remembers between cycles. Saving it saves the software."
 struct FlightState
@@ -55,6 +57,7 @@ struct FlightState
     mode::Int64
     count::Int64                # consecutive cycles the exit condition has held
     tracker_lost::Int64         # consecutive cycles without a star tracker solution
+    target::Quat                # attitude to hold
     nav_ready::Int64            # 1 once an attitude has been acquired
     cycle::Int64
 end
