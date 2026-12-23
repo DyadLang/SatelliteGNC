@@ -2,7 +2,7 @@
 
 Suggested issue: **rc2 generated documentation behavior examples create cyclic parameter bindings**.
 No issue was filed. The full issue draft and minimal FIR reproduction are in
-[the shared upstream report](../../followup-upstream-issues.md#new-draft-generated-behavior-examples-create-self-referential-bindings).
+[the shared upstream report](https://github.com/DyadLang/DyadDemos/blob/main/followup-upstream-issues.md#new-draft-generated-behavior-examples-create-self-referential-bindings).
 
 `dyad document SatelliteGNC` emits behavior examples that declare external
 symbols with the same parameter names, pass them to the generated constructors,

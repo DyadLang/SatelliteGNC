@@ -24,9 +24,19 @@ Built with [Dyad](https://help.juliahub.com/dyad).
 
 ![Closed-loop repointing maneuver: attitude cube, Euler angles vs. references, observer rate estimates](./full_gnc_maneuver.gif)
 
+## Get this demo
+
+This demo is part of the [DyadDemos](https://github.com/DyadLang/DyadDemos) collection.
+Get it on its own with:
+
+```sh
+git clone https://github.com/DyadLang/SatelliteGNC.git
+cd SatelliteGNC
+```
+
 ## Getting Started
 
-Download this folder to your machine and open it in VS Code with the
+Open the cloned folder in VS Code with the
 [Dyad extension](https://help.juliahub.com/dyad/dev/getting_started/).
 
 ## Models
