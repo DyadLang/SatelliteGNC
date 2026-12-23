@@ -2,6 +2,10 @@
 
 <img src="./assets/icon.svg" width="96" align="right"/>
 
+![The satellite turning to face Earth while the page shows its mode, pointing error and turn rate](./docs/images/live.gif)
+
+*Recorded from the live view, at about 9 times real time. [Fly it yourself](#fly-it-live).*
+
 A small geostationary satellite has just been released and is tumbling. Its flight
 software has to stop the spin, turn it to face its target and hold it there, using
 eight small thrusters that can only push.
@@ -20,11 +24,6 @@ The simulation can fly the Julia source, the compiled library or a separate proc
 three give identical results, down to the last bit.
 
 Built with [Dyad](https://help.juliahub.com/dyad).
-
-![Angle from target, turn rate, gyro offset error and propellant over the 80 s mission](./docs/images/mission.png)
-
-The spin is stopped in 4 s, the turn is flown at a steady 2°/s, and the craft is on
-station 36 s after release, having used under 5 g of propellant.
 
 ## Get this demo
 
@@ -82,8 +81,6 @@ verify(fly(sim; outage = (15.0, 35.0)))         # star tracker blind for 20 s
 
 ## Fly it live
 
-![The satellite turning to face Earth while the page shows its mode, pointing error and turn rate](./docs/images/live.gif)
-
 ```sh
 julia +release flight/build/build.jl                             # once
 julia +dyad-3.6.0 --project=. scripts/fly_live.jl
@@ -131,6 +128,13 @@ The `process` option is software-in-the-loop testing. It is not a hardware test:
 runs on your computer, not on a flight processor.
 
 ## Results
+
+The nominal mission:
+
+![Angle from target, turn rate, gyro offset error and propellant over the 80 s mission](./docs/images/mission.png)
+
+The spin is stopped in 4 s, the turn is flown at a steady 2°/s, and the craft is on
+station 36 s after release, having used under 5 g of propellant.
 
 `julia +dyad-3.6.0 --project=. scripts/monte_carlo.jl 1000 6 library` varies mass,
 inertia, thruster strength and alignment, sensor noise, gyro offset, sunlight and the
