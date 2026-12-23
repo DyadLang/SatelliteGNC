@@ -1,15 +1,15 @@
-# Watch the compiled flight software fly the satellite, and disturb it.
+# Watch the flight software fly the satellite, and disturb it.
 #
-#     julia +release flight/build/build.jl                          # once
 #     julia +dyad-3.6.0 --project=. scripts/fly_live.jl [port] [backend]
 #
-# Then open http://localhost:8321. The simulation runs here; the flight software runs in
-# a process of its own (backend "process"). The browser only draws and sends commands.
+# Then open http://localhost:8321. The simulation runs here and flies the C code
+# generated from Dyad (backend "generated"; it needs a C compiler). The browser only
+# draws and sends commands.
 using SatelliteGNC, Sockets
 using SatelliteGNC: Simulator, LiveMission, advance!, bump!, blind!, toggle_jet!, point!, snapshot
 
 const PORT = parse(Int, get(ARGS, 1, "8321"))
-const BACKEND = get(ARGS, 2, "process")
+const BACKEND = get(ARGS, 2, "generated")
 const PAGES = Dict(
     "/" => ("index.html", "text/html; charset=utf-8"),
     "/view.js" => ("view.js", "text/javascript"),

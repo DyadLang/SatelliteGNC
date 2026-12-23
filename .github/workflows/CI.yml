@@ -73,11 +73,18 @@ jobs:
       - name: "Run CI script"
         run: julia --project=.ci .ci/run.jl
 
-      - name: "Monte Carlo verification of the compiled library"
+      - name: "Monte Carlo verification of the generated flight code"
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          julia +${{ env.JULIA_CHANNEL }} --project=. scripts/monte_carlo.jl 1000 4 library
+          julia +${{ env.JULIA_CHANNEL }} --project=. scripts/monte_carlo.jl 1000 4 generated
           cat results/monte_carlo.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "Coverage and MISRA C findings of the generated flight code"
+        env:
+          FLIGHT_JULIA: julia +${{ env.FLIGHT_CHANNEL }}
+        run: |
+          julia +${{ env.JULIA_CHANNEL }} --project=. scripts/check_flight_code.jl
+          cat results/flight_code.md >> "$GITHUB_STEP_SUMMARY"
 
       # Exact package versions behind this run, so that it can be rebuilt later.
       - name: "Keep manifests, flight library and results"

@@ -1,6 +1,4 @@
 # Connects the flight software in `flight/` to the clock of a Dyad simulation.
-using GNCFlight: Vec3, Quat
-
 """
 One running copy of the flight software. A clock tick calls `tick!`, which replaces
 the state; `begin_session!` returns it to power-on, so a model can be solved again.
@@ -13,19 +11,22 @@ mutable struct FlightSession
     input::FlightInput
     output::FlightOutput
     command::Quat                 # target from the ground; all zeros for none
+    inputs::Vector{FlightInput}   # measurements, one entry per cycle
     log::Vector{FlightOutput}     # telemetry, one entry per cycle
     function FlightSession(name = "julia", cfg = FlightConfig())
         st = GNCFlight.initial_state(cfg)
         in = FlightInput(Quat(0, 0, 0, 1), zero(Vec3), 0)
-        new(name, cfg, nothing, st, in, GNCFlight.gnc_step(cfg, st, in)[2], zero(Quat), FlightOutput[])
+        new(name, cfg, nothing, st, in, GNCFlight.gnc_step(cfg, st, in)[2], zero(Quat),
+            FlightInput[], FlightOutput[])
     end
 end
 
 function open_backend(name)
     name == "julia" && return JuliaBackend()
+    name == "generated" && return load_generated()
     name == "library" && return load_library()
     name == "process" && return start_process()
-    error("unknown flight software backend \"$name\"; use \"julia\", \"library\" or \"process\"")
+    error("unknown flight software backend \"$name\"; use \"model\", \"generated\", \"julia\", \"library\" or \"process\"")
 end
 
 function begin_session!(s::FlightSession, t)
@@ -33,6 +34,7 @@ function begin_session!(s::FlightSession, t)
     s.backend = open_backend(s.name)
     s.state = GNCFlight.initial_state(s.cfg)
     s.command = zero(Quat)
+    empty!(s.inputs)
     empty!(s.log)
     1.0
 end
@@ -45,6 +47,7 @@ end
 function tick!(s::FlightSession, q1, q2, q3, q4, valid, g1, g2, g3, ready)
     s.input = FlightInput(Quat(q1, q2, q3, q4), Vec3(g1, g2, g3), Int64(valid > 0.5), s.command)
     s.state, s.output = step!(s.backend, s.cfg, s.state, s.input)
+    push!(s.inputs, s.input)
     push!(s.log, s.output)
     1.0
 end

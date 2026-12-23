@@ -1,7 +1,7 @@
 # A mission that runs step by step, so that someone can watch it and disturb it.
 
 """
-    LiveMission(; backend = "process")
+    LiveMission(; backend = "generated")
     LiveMission(simulator)
 
 `GeoMission` advanced one control cycle at a time with `advance!`. Between cycles it can
@@ -15,7 +15,7 @@ mutable struct LiveMission{I, M}
     cycle::Int
 end
 
-LiveMission(; backend = "process") = LiveMission(Simulator(; backend, duration = 1e7))
+LiveMission(; backend = "generated") = LiveMission(Simulator(; backend, duration = 1e7))
 
 function LiveMission(sim::Simulator)
     m = sim.model
@@ -40,8 +40,9 @@ function advance!(x::LiveMission)
     SciMLBase.successful_retcode(x.integrator.sol.retcode) ||
         x.integrator.sol.retcode == SciMLBase.ReturnCode.Default ||
         error("simulation stopped: $(x.integrator.sol.retcode)")
-    keep = session(x).log
-    length(keep) > 1000 && deleteat!(keep, 1:length(keep)-1)      # do not grow for ever
+    for keep in (session(x).log, session(x).inputs)
+        length(keep) > 1000 && deleteat!(keep, 1:length(keep)-1)  # do not grow for ever
+    end
     x
 end
 

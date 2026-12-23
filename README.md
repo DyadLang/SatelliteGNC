@@ -10,18 +10,19 @@ A small geostationary satellite has just been released and is tumbling. Its flig
 software has to stop the spin, turn it to face its target and hold it there, using
 eight small thrusters that can only push.
 
-The flight software here is a program you could load on a spacecraft, tested against
-a simulation it cannot see into:
+The flight software is designed as Dyad blocks and turned into C. That C is compiled and
+flown in the simulation, and checked against the blocks it came from:
 
 - **The simulated satellite** is a Dyad model: orbit, tumbling, sunlight pushing on the
   panels, thrusters with a shortest possible pulse, and sensors with noise and offsets.
-- **The flight software** is a small, separate Julia package that runs ten times a second.
-  It compiles to a 1.9 MB C library.
+- **The flight software** is a second Dyad model, `FlightSoftware`, that runs ten times a
+  second. Dyad's compiler writes it out as plain C.
+- **A second version**, written independently in Julia, cross-checks the first.
 - **The requirements** are code too. Each one is checked on a thousand randomly varied
   satellites.
 
-The simulation can fly the Julia source, the compiled library or a separate process. All
-three give identical results, down to the last bit.
+Whether the simulation flies the Dyad blocks, the C or the Julia version, the satellite
+follows the same path, down to the last bit.
 
 Built with [Dyad](https://help.juliahub.com/dyad).
 
@@ -67,7 +68,10 @@ beside the real one, so the controller can damp a spin nobody measures.
 | `SkyView`, `StarTracker` | attitude 10 times a second; blinded by fast spin or an outage |
 | `Gyro` | turn rate with noise and an unknown offset |
 | `SignalSampler`, `SignalHold` | the crossings between continuous time and the 10 Hz clock |
-| `FlightComputer` | calls the flight software once a cycle |
+| `FlightSoftware` | the flight software as Dyad blocks |
+| `FlightComputer` | runs a compiled copy of the flight software once a cycle |
+
+One of the last two flies each mission, chosen by `backend`.
 
 ```julia
 using SatelliteGNC
@@ -82,12 +86,11 @@ verify(fly(sim; outage = (15.0, 35.0)))         # star tracker blind for 20 s
 ## Fly it live
 
 ```sh
-julia +release flight/build/build.jl                             # once
 julia +dyad-3.6.0 --project=. scripts/fly_live.jl
 ```
 
-Then open <http://localhost:8321>. The Dyad model runs as the environment, and the compiled
-flight software flies it from a separate process. In the browser you can:
+Then open <http://localhost:8321>. The Dyad satellite is the environment, and the generated
+C code flies it. You need a C compiler (`cc`). In the browser you can:
 
 - click anywhere, Earth or the Sun to point the antenna there;
 - hit the satellite with debris, or blind its star tracker;
@@ -96,36 +99,74 @@ flight software flies it from a separate process. In the browser you can:
 The page only draws and sends commands, and the server accepts connections from your own
 computer only. If you work on a remote machine, forward port 8321.
 
-## The flight software
+## From Dyad blocks to flight code
 
-`flight/` is its own package, `GNCFlight`, that depends on neither Dyad nor the simulation.
-One pure function does everything:
+![Screening, navigation, modes, guidance, control and thruster allocation](./docs/layout/FlightSoftware.png)
+
+Each cycle, `FlightSoftware` rejects bad measurements, estimates attitude and gyro offset
+with a Kalman filter, picks a mode (detumble, slew, settle, hold or safe), plans the turn,
+computes the torque and shares it among the eight jets.
+
+```sh
+dyad compile .
+julia +dyad-3.6.0 --project=. scripts/generate_flight_code.jl
+```
+
+This writes the C to [`flight/generated/`](./flight/generated) and compiles it. The result
+is a 57 kB library that needs no Julia, and it remembers everything in one struct.
+
+**Tracing it.** Every equation in `gnc.c` has a comment naming its Dyad signal, and
+[`trace.csv`](./flight/generated/trace.csv) gives the C line, the component and the Dyad source
+line for each. Parameters keep their Dyad names: `control.Kp` becomes `control_Kp`.
+
+**Checking it.** The same mission can fly each version:
+
+```julia
+Simulator(backend = "model")       # the Dyad blocks: model-in-the-loop
+Simulator(backend = "generated")   # the C made from them: software-in-the-loop
+Simulator(backend = "julia")       # the independent Julia version (the default)
+```
+
+| Check | Result |
+|---|---|
+| Generated C against the Dyad blocks, same measurements | identical to the last bit |
+| Generated C against the Julia version, same measurements | same valve times and modes; the rest within 10⁻¹⁰ |
+| Satellite's path with each of the three flying | identical to the last bit |
+| Generated C built by gcc, clang and for ARM64 (emulated) | identical over 6600 cycles |
+| Requirements, with the generated C flying | met in all 1000 varied missions |
+| Lines of the C step function run by these checks | all 791 |
+| MISRA C:2012, checked with cppcheck | 25 findings, listed below |
+| Committed C against a fresh export | identical |
+
+`scripts/check_flight_code.jl` measures the coverage and lists the MISRA findings. 24 are
+rule 14.4, conditions the checker does not recognise as Boolean. The other is rule 8.7, about
+the default parameters being visible to other files. None has been formally justified.
+
+This is software-in-the-loop testing on a desktop computer. It is not a test on a flight
+processor, and neither the C nor the tool that writes it has been qualified for flight.
+
+## The independent version
+
+`flight/src/` holds the package `GNCFlight`: the same algorithms written by hand in Julia,
+as one pure function.
 
 ```julia
 state, output = gnc_step(config, state, input)
 ```
 
-The state holds all of its memory, so saving the state saves the software. Each cycle it
-rejects bad measurements, estimates attitude and gyro offset with a Kalman filter, picks a
-mode (detumble, slew, settle, hold or safe), computes the torque and shares it among
-the eight jets.
-
-JET and AllocCheck verify that it has no type errors or run-time dispatch, and that it
-allocates no memory unless it throws an error.
-
-To compile it and fly the result (this step needs a stock Julia, not Dyad's):
+Being separate code, it can catch a slip in either version. It cannot catch a mistake in the
+algorithms, which the two share. JET and AllocCheck
+verify that it has no type errors or run-time dispatch, and that it allocates no memory
+unless it throws an error. It compiles too (this step needs a stock Julia, not Dyad's):
 
 ```sh
 julia +release flight/build/build.jl
 ```
 
 ```julia
-Simulator(backend = "library")     # the compiled library, inside the simulation
-Simulator(backend = "process")     # a C program running it, connected by pipes
+Simulator(backend = "library")     # compiled Julia, inside the simulation
+Simulator(backend = "process")     # the same library in its own process, connected by pipes
 ```
-
-The `process` option is software-in-the-loop testing. It is not a hardware test: it
-runs on your computer, not on a flight processor.
 
 ## Results
 
@@ -136,7 +177,7 @@ The nominal mission:
 The spin is stopped in 4 s, the turn is flown at a steady 2°/s, and the craft is on
 station 36 s after release, having used under 5 g of propellant.
 
-`julia +dyad-3.6.0 --project=. scripts/monte_carlo.jl 1000 6 library` varies mass,
+`julia +dyad-3.6.0 --project=. scripts/monte_carlo.jl 1000 6 generated` varies mass,
 inertia, thruster strength and alignment, sensor noise, gyro offset, sunlight and the
 tumble at release.
 All 1000 cases met every requirement:
@@ -152,9 +193,9 @@ All 1000 cases met every requirement:
 
 | Check | Result |
 |---|---|
-| Julia, library and separate process | identical telemetry and motion, nominal and with an outage |
-| x86 with and without fused multiply-add, and ARM64 (emulated) | identical output over 800 recorded cycles |
-| One flight software cycle, on a desktop CPU | under 1 µs typical, 22 µs worst; a cycle lasts 100 ms |
+| Julia version: source, library and separate process | identical telemetry and motion, nominal and with an outage |
+| Julia version on x86 with and without fused multiply-add, and ARM64 (emulated) | identical output over 800 recorded cycles |
+| One cycle of the Julia version, on a desktop CPU | under 1 µs typical, 22 µs worst; a cycle lasts 100 ms |
 | Simulation speed | an 80 s mission in about 0.1 s, once compiled |
 
 A failed case is reproducible from its number alone.
@@ -170,8 +211,8 @@ A failed case is reproducible from its number alone.
 ## Tests
 
 `Pkg.test()` checks the simple models against known answers, then flies the nominal, varied
-and outage missions, and disturbs a live one. If the library has been built it also checks that the compiled
-versions match. The flight package has its own tests. CI runs both, and a
+and outage missions, and disturbs a live one. It exports the C again and checks it against the
+Dyad blocks and the Julia version. If the Julia library has been built, that is checked too. The flight package has its own tests. CI runs both, and a
 1000-case campaign every night.
 
 ## Further reading

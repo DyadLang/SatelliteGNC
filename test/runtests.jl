@@ -25,6 +25,8 @@ same(a, b) = a.telemetry == b.telemetry && a.attitude == b.attitude && a.rate ==
     @test same(nominal, SG.fly(simulator))                  # repeatable, no state left over
 end
 
+include("software_in_the_loop.jl")
+
 @testset "Dispersed vehicles" begin
     for seed in 1:10
         @test all(SG.passed, SG.verify(SG.fly(simulator, SG.disperse(seed))))
@@ -43,7 +45,7 @@ end
 end
 
 @testset "Live mission with disturbances" begin
-    live = SG.LiveMission(backend = "julia")
+    live = SG.LiveMission()                                 # flies the generated C
     after(seconds) = (foreach(_ -> SG.advance!(live), 1:round(Int, 10seconds)); SG.snapshot(live))
     on_target(s) = s.mode == 4 && s.error < 0.1 && s.rate < 0.05
     @test on_target(after(60))

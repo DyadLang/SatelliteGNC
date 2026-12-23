@@ -17,4 +17,5 @@
 
 # Compiled flight software
 /flight/build/gnc/
+/flight/build/generated/
 /results/

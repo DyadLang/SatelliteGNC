@@ -100,7 +100,17 @@ software stops the spin, turns the craft to its target and holds it there.
   push!(__systems, @named gyro = SatelliteGNC.Gyro(; __overrides = __sub_gyro_overrides))
   # Subcomponent computer of type SatelliteGNC.FlightComputer
   __sub_computer_overrides = __pop_subcomponent_overrides!(__overrides, "computer")
-  push!(__systems, @named computer = SatelliteGNC.FlightComputer(; backend=backend, __symbol_overrides(__sub_computer_overrides)...))
+  if backend != "model"
+    push!(__systems, @named computer = SatelliteGNC.FlightComputer(; backend=backend, __symbol_overrides(__sub_computer_overrides)...))
+  end
+  # Subcomponent software of type SatelliteGNC.FlightSoftware
+  __sub_software_overrides = __pop_subcomponent_overrides!(__overrides, "software")
+  if backend == "model"
+    push!(__systems, @named software = SatelliteGNC.FlightSoftware(; __overrides = __sub_software_overrides))
+  end
+  # Subcomponent cycle of type DiscreteComponents.PeriodicClock
+  __sub_cycle_overrides = __pop_subcomponent_overrides!(__overrides, "cycle")
+  push!(__systems, @named cycle = DiscreteComponents.PeriodicClock(; dt=0.1, __symbol_overrides(__sub_cycle_overrides)...))
   # Subcomponent valves of type SatelliteGNC.SignalHold
   __sub_valves_overrides = __pop_subcomponent_overrides!(__overrides, "valves")
   push!(__systems, @named valves = SatelliteGNC.SignalHold(; n=8, __symbol_overrides(__sub_valves_overrides)...))
@@ -126,15 +136,28 @@ software stops the spin, turns the craft to its target and holds it there.
   push!(__eqs, connect(sat.attitude, tracker.attitude, sun.attitude))
   push!(__eqs, connect(sat.rate, sky.rate, gyro.rate))
   push!(__eqs, connect(sky.clear, tracker.clear))
-  push!(__eqs, connect(tracker.measured, computer.tracker))
-  push!(__eqs, connect(tracker.valid, computer.tracker_valid))
-  push!(__eqs, connect(gyro.measured, computer.gyro))
-  push!(__eqs, connect(computer.on_time, valves.u))
+  push!(__eqs, connect(tracker.valid, cycle.y))
   push!(__eqs, connect(valves.y, thrusters.on_time))
   push!(__eqs, connect(thrusters.force, sat.force))
   push!(__eqs, connect(thrusters.torque, sat.torque))
   push!(__eqs, connect(sun.force, sat.force_env))
   push!(__eqs, connect(sun.torque, sat.torque_env))
+
+  ### Control Structures
+  if backend == "model"
+    push!(__eqs, connect(tracker.measured, software.tracker))
+    push!(__eqs, connect(tracker.valid, software.tracker_valid))
+    push!(__eqs, connect(gyro.measured, software.gyro))
+    push!(__eqs, connect(software.on_time, valves.u))
+    for i in 1:4
+      push!(__eqs, getindex(getproperty(software, :command), i) ~ 0.0)
+    end
+  else
+    push!(__eqs, connect(tracker.measured, computer.tracker))
+    push!(__eqs, connect(tracker.valid, computer.tracker_valid))
+    push!(__eqs, connect(gyro.measured, computer.gyro))
+    push!(__eqs, connect(computer.on_time, valves.u))
+  end
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)
