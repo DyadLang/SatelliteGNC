@@ -5,66 +5,38 @@
 
 
 @doc Markdown.doc"""
-   LuenbergerObserver(; name, Ixx, Iyy, Izz, p, La_x, La_y, La_z, Lw_x, Lw_y, Lw_z, __overrides)
+   LuenbergerObserver(; name, J, p, __overrides)
 
+Luenberger observer: estimates how fast the craft turns from its measured angles.
 
-3-axis Luenberger observer for satellite attitude estimation.
+It runs a simple model of each axis beside the real craft and nudges the model toward
+every measurement. Both error poles of each axis sit at `-p`:
 
-Estimates angular velocities (ωx, ωy, ωz) from angle measurements
-(φ, θ, ψ) and known applied torques. Uses a linearized copy of the
-satellite dynamics with correction gains.
-
-For each axis i the observer dynamics are:
-  dθ̂_i/dt = ω̂_i + L_a_i * (θ_meas_i - θ̂_i)
-  I_i * dω̂_i/dt = τ_i + L_w_i * (θ_meas_i - θ̂_i)
-
-Observer poles placed at -p (double pole per axis):
-  L_a_i = 2p,  L_w_i = p² * I_i
-
-Typical design: p ≈ 3× controller bandwidth for separation principle.
+  d(angle)/dt = rate + 2p (measured - angle)
+  J d(rate)/dt = torque + p^2 J (measured - angle)
 
 ## Parameters:
 
 | Name         | Description                         | Units  |   Default value |
 | ------------ | ----------------------------------- | ------ | --------------- |
-| `Ixx`         | Principal moments of inertia (must match plant)                         | --  |   10.0 |
-| `Iyy`         |                          | --  |   8.0 |
-| `Izz`         |                          | --  |   6.0 |
-| `p`         | Observer pole location (rad/s) — sets estimation bandwidth                         | --  |   2.0 |
-| `La_x`         | Angle correction gains (L_a = 2p)                         | --  |   4.0 |
-| `La_y`         |                          | --  |   4.0 |
-| `La_z`         |                          | --  |   4.0 |
-| `Lw_x`         | Rate correction gains (L_w = p^2 * I)                         | --  |   40.0 |
-| `Lw_y`         |                          | --  |   32.0 |
-| `Lw_z`         |                          | --  |   24.0 |
+| `J`         | Moments of inertia, matching the spacecraft (kg m^2)                         | --  |   [10.0, 8.0, 6.0] |
+| `p`         | Pole location; about three times the controller bandwidth (rad/s)                         | --  |   2.0 |
 
 ## Connectors
 
- * `phi_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `theta_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `psi_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `tau_x` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `tau_y` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `tau_z` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `phi_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `theta_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `psi_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `wx_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `wy_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `wz_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `angles` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `torque` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `angles_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `rate_hat` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
 
 ## Variables
 
 | Name         | Description                         | Units  | 
 | ------------ | ----------------------------------- | ------ |
-| `phi_est`         | Estimated states                         | --  |
-| `theta_est`         |                          | --  |
-| `psi_est`         |                          | --  |
-| `wx_est`         |                          | --  |
-| `wy_est`         |                          | --  |
-| `wz_est`         |                          | --  |
+| `a`         |                          | --  |
+| `w`         |                          | --  |
 """
-@component function LuenbergerObserver(; name = nothing, var"Ixx"=Float64(10.0), var"Iyy"=Float64(8.0), var"Izz"=Float64(6.0), var"p"=Float64(2.0), var"La_x"=Float64(4.0), var"La_y"=Float64(4.0), var"La_z"=Float64(4.0), var"Lw_x"=Float64(40.0), var"Lw_y"=Float64(32.0), var"Lw_z"=Float64(24.0), __overrides = Dict{String, Any}())
+@component function LuenbergerObserver(; name = nothing, var"J"=[Float64(10.0), Float64(8.0), Float64(6.0)], var"p"=Float64(2.0), __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -83,16 +55,8 @@ Typical design: p ≈ 3× controller bandwidth for separation principle.
   __bindings = Dict{Symbolics.SymbolicT, Symbolics.SymbolicT}()
 
   ### Keyword argument overrides
-  haskey(__overrides, "Ixx") && (Ixx = pop!(__overrides, "Ixx"))
-  haskey(__overrides, "Iyy") && (Iyy = pop!(__overrides, "Iyy"))
-  haskey(__overrides, "Izz") && (Izz = pop!(__overrides, "Izz"))
+  haskey(__overrides, "J") && (J = pop!(__overrides, "J"))
   haskey(__overrides, "p") && (p = pop!(__overrides, "p"))
-  haskey(__overrides, "La_x") && (La_x = pop!(__overrides, "La_x"))
-  haskey(__overrides, "La_y") && (La_y = pop!(__overrides, "La_y"))
-  haskey(__overrides, "La_z") && (La_z = pop!(__overrides, "La_z"))
-  haskey(__overrides, "Lw_x") && (Lw_x = pop!(__overrides, "Lw_x"))
-  haskey(__overrides, "Lw_y") && (Lw_y = pop!(__overrides, "Lw_y"))
-  haskey(__overrides, "Lw_z") && (Lw_z = pop!(__overrides, "Lw_z"))
 
   ### Structural Parameters (functions)
 
@@ -107,80 +71,32 @@ Typical design: p ≈ 3× controller bandwidth for separation principle.
   ### Deferred assignment (default values that depend on final parameters)
 
   ### Symbolic Parameters
-  __local__Ixx = Ixx
-  append!(__params, @parameters (Ixx::Real), [description = "Principal moments of inertia (must match plant)"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Ixx, __local__Ixx)
-  __local__Iyy = Iyy
-  append!(__params, @parameters (Iyy::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Iyy, __local__Iyy)
-  __local__Izz = Izz
-  append!(__params, @parameters (Izz::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Izz, __local__Izz)
+  __local__J = J
+  append!(__params, @parameters (J[1:3]::Real), [description = "Moments of inertia, matching the spacecraft (kg m^2)"])
+  __dyad_seed_parameter!(__initial_conditions, __bindings, J, __local__J)
   __local__p = p
-  append!(__params, @parameters (p::Real), [description = "Observer pole location (rad/s) — sets estimation bandwidth"])
+  append!(__params, @parameters (p::Real), [description = "Pole location; about three times the controller bandwidth (rad/s)"])
   __dyad_seed_parameter!(__initial_conditions, __bindings, p, __local__p)
-  __local__La_x = La_x
-  append!(__params, @parameters (La_x::Real), [description = "Angle correction gains (L_a = 2p)"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, La_x, __local__La_x)
-  __local__La_y = La_y
-  append!(__params, @parameters (La_y::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, La_y, __local__La_y)
-  __local__La_z = La_z
-  append!(__params, @parameters (La_z::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, La_z, __local__La_z)
-  __local__Lw_x = Lw_x
-  append!(__params, @parameters (Lw_x::Real), [description = "Rate correction gains (L_w = p^2 * I)"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Lw_x, __local__Lw_x)
-  __local__Lw_y = Lw_y
-  append!(__params, @parameters (Lw_y::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Lw_y, __local__Lw_y)
-  __local__Lw_z = Lw_z
-  append!(__params, @parameters (Lw_z::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Lw_z, __local__Lw_z)
 
   ### Final Parameters (assignments)
 
   ### Final Path Parameters
-  append!(__vars, @variables (phi_meas(t)::Real), [input = true])
-  append!(__vars, @variables (theta_meas(t)::Real), [input = true])
-  append!(__vars, @variables (psi_meas(t)::Real), [input = true])
-  append!(__vars, @variables (tau_x(t)::Real), [input = true])
-  append!(__vars, @variables (tau_y(t)::Real), [input = true])
-  append!(__vars, @variables (tau_z(t)::Real), [input = true])
-  append!(__vars, @variables (phi_hat(t)::Real), [output = true])
-  append!(__vars, @variables (theta_hat(t)::Real), [output = true])
-  append!(__vars, @variables (psi_hat(t)::Real), [output = true])
-  append!(__vars, @variables (wx_hat(t)::Real), [output = true])
-  append!(__vars, @variables (wy_hat(t)::Real), [output = true])
-  append!(__vars, @variables (wz_hat(t)::Real), [output = true])
+  append!(__vars, @variables (angles(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (torque(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (angles_hat(t)[1:3]::Real), [output = true])
+  append!(__vars, @variables (rate_hat(t)[1:3]::Real), [output = true])
 
   ### Variables (declarations)
-  append!(__vars, @variables (phi_est(t)::Real), [description = "Estimated states"])
-  append!(__vars, @variables (theta_est(t)::Real))
-  append!(__vars, @variables (psi_est(t)::Real))
-  append!(__vars, @variables (wx_est(t)::Real))
-  append!(__vars, @variables (wy_est(t)::Real))
-  append!(__vars, @variables (wz_est(t)::Real))
+  append!(__vars, @variables (a(t)[1:3]::Real))
+  append!(__vars, @variables (w(t)[1:3]::Real))
 
   ### Variables (assignments)
-  __ovr_phi_est = pop!(__overrides, "phi_est", nothing); isnothing(__ovr_phi_est) || push!(__eqs, phi_est ~ __ovr_phi_est)
-  __ovr_phi_est__initial = pop!(__overrides, "phi_est.initial", nothing); isnothing(__ovr_phi_est__initial) || (__initial_conditions[phi_est] = __ovr_phi_est__initial)
-  __ovr_phi_est__guess = pop!(__overrides, "phi_est.guess", nothing)
-  __ovr_theta_est = pop!(__overrides, "theta_est", nothing); isnothing(__ovr_theta_est) || push!(__eqs, theta_est ~ __ovr_theta_est)
-  __ovr_theta_est__initial = pop!(__overrides, "theta_est.initial", nothing); isnothing(__ovr_theta_est__initial) || (__initial_conditions[theta_est] = __ovr_theta_est__initial)
-  __ovr_theta_est__guess = pop!(__overrides, "theta_est.guess", nothing)
-  __ovr_psi_est = pop!(__overrides, "psi_est", nothing); isnothing(__ovr_psi_est) || push!(__eqs, psi_est ~ __ovr_psi_est)
-  __ovr_psi_est__initial = pop!(__overrides, "psi_est.initial", nothing); isnothing(__ovr_psi_est__initial) || (__initial_conditions[psi_est] = __ovr_psi_est__initial)
-  __ovr_psi_est__guess = pop!(__overrides, "psi_est.guess", nothing)
-  __ovr_wx_est = pop!(__overrides, "wx_est", nothing); isnothing(__ovr_wx_est) || push!(__eqs, wx_est ~ __ovr_wx_est)
-  __ovr_wx_est__initial = pop!(__overrides, "wx_est.initial", nothing); isnothing(__ovr_wx_est__initial) || (__initial_conditions[wx_est] = __ovr_wx_est__initial)
-  __ovr_wx_est__guess = pop!(__overrides, "wx_est.guess", nothing)
-  __ovr_wy_est = pop!(__overrides, "wy_est", nothing); isnothing(__ovr_wy_est) || push!(__eqs, wy_est ~ __ovr_wy_est)
-  __ovr_wy_est__initial = pop!(__overrides, "wy_est.initial", nothing); isnothing(__ovr_wy_est__initial) || (__initial_conditions[wy_est] = __ovr_wy_est__initial)
-  __ovr_wy_est__guess = pop!(__overrides, "wy_est.guess", nothing)
-  __ovr_wz_est = pop!(__overrides, "wz_est", nothing); isnothing(__ovr_wz_est) || push!(__eqs, wz_est ~ __ovr_wz_est)
-  __ovr_wz_est__initial = pop!(__overrides, "wz_est.initial", nothing); isnothing(__ovr_wz_est__initial) || (__initial_conditions[wz_est] = __ovr_wz_est__initial)
-  __ovr_wz_est__guess = pop!(__overrides, "wz_est.guess", nothing)
+  __ovr_a = pop!(__overrides, "a", nothing); isnothing(__ovr_a) || push!(__eqs, a ~ __ovr_a)
+  __ovr_a__initial = pop!(__overrides, "a.initial", nothing); isnothing(__ovr_a__initial) || (__initial_conditions[a] = __ovr_a__initial)
+  __ovr_a__guess = pop!(__overrides, "a.guess", nothing)
+  __ovr_w = pop!(__overrides, "w", nothing); isnothing(__ovr_w) || push!(__eqs, w ~ __ovr_w)
+  __ovr_w__initial = pop!(__overrides, "w.initial", nothing); isnothing(__ovr_w__initial) || (__initial_conditions[w] = __ovr_w__initial)
+  __ovr_w__guess = pop!(__overrides, "w.guess", nothing)
 
   ### Constants
   __constants = Any[]
@@ -191,12 +107,8 @@ Typical design: p ≈ 3× controller bandwidth for separation principle.
   isempty(__overrides) || throw(ArgumentError("overrides: [$(join(keys(__overrides), ", "))] don't match names found in model. These names may exist in the model but could have been conditionally excluded. Override keys are dotted paths as written in Dyad source (e.g. inner.rate)."))
 
   ### Guesses
-  isnothing(__ovr_phi_est__guess) || (__guesses[phi_est] = __ovr_phi_est__guess)
-  isnothing(__ovr_theta_est__guess) || (__guesses[theta_est] = __ovr_theta_est__guess)
-  isnothing(__ovr_psi_est__guess) || (__guesses[psi_est] = __ovr_psi_est__guess)
-  isnothing(__ovr_wx_est__guess) || (__guesses[wx_est] = __ovr_wx_est__guess)
-  isnothing(__ovr_wy_est__guess) || (__guesses[wy_est] = __ovr_wy_est__guess)
-  isnothing(__ovr_wz_est__guess) || (__guesses[wz_est] = __ovr_wz_est__guess)
+  isnothing(__ovr_a__guess) || (__guesses[a] = __ovr_a__guess)
+  isnothing(__ovr_w__guess) || (__guesses[w] = __ovr_w__guess)
 
   ### Initialization Equations
 
@@ -204,18 +116,14 @@ Typical design: p ≈ 3× controller bandwidth for separation principle.
   __assertions = []
 
   ### Equations
-  push!(__eqs, ModelingToolkit.D_nounits(phi_est) ~ wx_est + La_x * (phi_meas - phi_est))
-  push!(__eqs, ModelingToolkit.D_nounits(theta_est) ~ wy_est + La_y * (theta_meas - theta_est))
-  push!(__eqs, ModelingToolkit.D_nounits(psi_est) ~ wz_est + La_z * (psi_meas - psi_est))
-  push!(__eqs, Ixx * ModelingToolkit.D_nounits(wx_est) ~ tau_x + Lw_x * (phi_meas - phi_est))
-  push!(__eqs, Iyy * ModelingToolkit.D_nounits(wy_est) ~ tau_y + Lw_y * (theta_meas - theta_est))
-  push!(__eqs, Izz * ModelingToolkit.D_nounits(wz_est) ~ tau_z + Lw_z * (psi_meas - psi_est))
-  push!(__eqs, phi_hat ~ phi_est)
-  push!(__eqs, theta_hat ~ theta_est)
-  push!(__eqs, psi_hat ~ psi_est)
-  push!(__eqs, wx_hat ~ wx_est)
-  push!(__eqs, wy_hat ~ wy_est)
-  push!(__eqs, wz_hat ~ wz_est)
+
+  ### Control Structures
+  for i in 1:3
+    push!(__eqs, ModelingToolkit.D_nounits(a[i]) ~ w[i] + 2 * p * (angles[i] - a[i]))
+    push!(__eqs, J[i] * ModelingToolkit.D_nounits(w[i]) ~ torque[i] + p ^ 2 * J[i] * (angles[i] - a[i]))
+    push!(__eqs, angles_hat[i] ~ a[i])
+    push!(__eqs, rate_hat[i] ~ w[i])
+  end
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)

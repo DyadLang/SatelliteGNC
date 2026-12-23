@@ -1,0 +1,47 @@
+"A constant torque about each axis, for open-loop checks."
+component ConstantTorque
+  "Torque, body axes (N m)"
+  torque = [RealOutput() for i in 1:3] {
+    "Dyad": {
+      "placement": {
+        "icon": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        },
+        "diagram": {
+          "iconName": "default",
+          "x1": 962.5,
+          "y1": 462.5,
+          "x2": 1037.5,
+          "y2": 537.5,
+          "rot": 0
+        }
+      },
+      "tags": []
+    }
+  }
+  "Torque to apply (N m)"
+  parameter value::Real[3] = [0.1, 0.0, 0.0]
+relations
+  for i in 1:3
+    torque[i] = value[i]
+  end
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/ConstantTorque.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ]
+  }
+}
+end

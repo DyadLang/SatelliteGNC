@@ -5,15 +5,11 @@
 
 
 @doc Markdown.doc"""
-   TestSatelliteOpenLoop(; name, tau_x_val, __overrides)
+   TestSatelliteOpenLoop(; name, __overrides)
 
-## Parameters:
-
-| Name         | Description                         | Units  |   Default value |
-| ------------ | ----------------------------------- | ------ | --------------- |
-| `tau_x_val`         | Constant torque about X axis                         | --  |   0.1 |
+A constant 0.1 N m about roll for 10 s, from rest: rate 0.1 rad/s, angle 0.5 rad.
 """
-@component function TestSatelliteOpenLoop(; name = nothing, var"tau_x_val"=0.1, __overrides = Dict{String, Any}())
+@component function TestSatelliteOpenLoop(; name = nothing, __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -31,9 +27,6 @@
   __eqs = Equation[]
   __bindings = Dict{Symbolics.SymbolicT, Symbolics.SymbolicT}()
 
-  ### Keyword argument overrides
-  haskey(__overrides, "tau_x_val") && (tau_x_val = pop!(__overrides, "tau_x_val"))
-
   ### Structural Parameters (functions)
 
   ### Structural Parameters (Final)
@@ -47,9 +40,6 @@
   ### Deferred assignment (default values that depend on final parameters)
 
   ### Symbolic Parameters
-  __local__tau_x_val = tau_x_val
-  append!(__params, @parameters (tau_x_val::Real), [description = "Constant torque about X axis"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, tau_x_val, __local__tau_x_val)
 
   ### Final Parameters (assignments)
 
@@ -65,7 +55,10 @@
   ### Components
   # Subcomponent sat of type SatelliteGNC.SatelliteBody
   __sub_sat_overrides = __pop_subcomponent_overrides!(__overrides, "sat")
-  push!(__systems, @named sat = SatelliteGNC.SatelliteBody(; Ixx=Float64(10.0), Iyy=Float64(8.0), Izz=Float64(6.0), __overrides = __sub_sat_overrides))
+  push!(__systems, @named sat = SatelliteGNC.SatelliteBody(; __overrides = __sub_sat_overrides))
+  # Subcomponent push of type SatelliteGNC.ConstantTorque
+  __sub_push_overrides = __pop_subcomponent_overrides!(__overrides, "push")
+  push!(__systems, @named push = SatelliteGNC.ConstantTorque(; __overrides = __sub_push_overrides))
 
   ### Check there are no unmatched overrides
   isempty(__overrides) || throw(ArgumentError("overrides: [$(join(keys(__overrides), ", "))] don't match names found in model. These names may exist in the model but could have been conditionally excluded. Override keys are dotted paths as written in Dyad source (e.g. inner.rate)."))
@@ -73,20 +66,14 @@
   ### Guesses
 
   ### Initialization Equations
-  push!(__initialization_eqs, sat.wx ~ 0.0)
-  push!(__initialization_eqs, sat.wy ~ 0.0)
-  push!(__initialization_eqs, sat.wz ~ 0.0)
-  push!(__initialization_eqs, sat.phi ~ 0.0)
-  push!(__initialization_eqs, sat.theta ~ 0.0)
-  push!(__initialization_eqs, sat.psi ~ 0.0)
+  push!(__initialization_eqs, sat.w ~ [0.0, 0.0, 0.0])
+  push!(__initialization_eqs, sat.a ~ [0.0, 0.0, 0.0])
 
   ### Assertions
   __assertions = []
 
   ### Equations
-  push!(__eqs, sat.tau_x ~ tau_x_val)
-  push!(__eqs, sat.tau_y ~ 0.0)
-  push!(__eqs, sat.tau_z ~ 0.0)
+  push!(__eqs, connect(push.torque, sat.torque))
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)

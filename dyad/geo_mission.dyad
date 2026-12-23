@@ -1,0 +1,165 @@
+"""
+A 60 kg satellite in geostationary orbit, just released and tumbling. The flight
+software stops the spin, turns the craft to its target and holds it there.
+"""
+component GeoMission
+  "Spacecraft"
+  sat = Spacecraft() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 4100, "y1": 300, "x2": 4500, "y2": 700, "rot": 0}
+      }
+    }
+  }
+  "Sunlight"
+  sun = SolarPressure() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 3300, "y1": 800, "x2": 3700, "y2": 1200, "rot": 0}
+      }
+    }
+  }
+  "Star tracker"
+  tracker = StarTracker() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 1100, "y1": 300, "x2": 1500, "y2": 700, "rot": 0}
+      }
+    }
+  }
+  "Whether the star tracker can see"
+  sky = SkyView(outage_start = outage_start, outage_stop = outage_stop) {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 400, "y1": 350, "x2": 800, "y2": 750, "rot": 0}
+      }
+    }
+  }
+  "Gyro"
+  gyro = Gyro() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 1100, "y1": 800, "x2": 1500, "y2": 1200, "rot": 0}
+      }
+    }
+  }
+  "Flight computer"
+  computer = FlightComputer(backend = backend) {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 1900, "y1": 350, "x2": 2300, "y2": 750, "rot": 0}
+      }
+    }
+  }
+  "Keeps each valve command until the next cycle"
+  valves = SignalHold(n = 8) {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 2600, "y1": 250, "x2": 3000, "y2": 650, "rot": 0}
+      }
+    }
+  }
+  "Thrusters"
+  thrusters = ThrusterCluster() {
+    "Dyad": {
+      "placement": {
+        "diagram": {"iconName": "default", "x1": 3300, "y1": 250, "x2": 3700, "y2": 650, "rot": 0}
+      }
+    }
+  }
+  "Which copy of the flight software to run"
+  structural parameter backend::String = "julia"
+  "Attitude at release"
+  parameter attitude0::Real[4] = SatelliteGNC.attitude_quaternion(-0.4, 0.3, 0.9)
+  "Spin at release, body axes (rad/s)"
+  parameter rate0::Real[3] = [0.03, -0.04, 0.05]
+  "Start of a star tracker outage; never, by default"
+  parameter outage_start::Time = 1e9
+  "End of the outage"
+  parameter outage_stop::Time = 1e9
+relations
+  initial sat.r = [42164170.0, 0.0, 0.0]
+  initial sat.v = [0.0, 3074.66, 0.0]
+  initial sat.q = attitude0
+  initial sat.w = rate0
+  connect(sat.attitude, tracker.attitude, sun.attitude) {
+    "Dyad": {
+      "edges": [
+        {"S": 1, "M": [], "E": -1},
+        {
+          "S": -1,
+          "M": [{"x": 4700, "y": 100}, {"x": 1000, "y": 100}, {"x": 1000, "y": 450}],
+          "E": 2
+        },
+        {
+          "S": -1,
+          "M": [{"x": 4700, "y": 1400}, {"x": 3100, "y": 1400}, {"x": 3100, "y": 1000}],
+          "E": 3
+        }
+      ],
+      "path": {},
+      "junctions": [{"x": 4700, "y": 400}]
+    }
+  }
+  connect(sat.rate, sky.rate, gyro.rate) {
+    "Dyad": {
+      "edges": [
+        {"S": 1, "M": [{"x": 4600, "y": 500}, {"x": 4600, "y": 1300}], "E": -1},
+        {"S": -1, "M": [{"x": 300, "y": 1300}, {"x": 300, "y": 550}], "E": 2},
+        {"S": -1, "M": [{"x": 1000, "y": 1000}], "E": 3}
+      ],
+      "path": {},
+      "junctions": [{"x": 1000, "y": 1300}]
+    }
+  }
+  connect(sky.clear, tracker.clear) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  connect(tracker.measured, computer.tracker) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  connect(tracker.valid, computer.tracker_valid) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  connect(gyro.measured, computer.gyro) {
+    "Dyad": {
+      "edges": [{"S": 1, "M": [{"x": 1700, "y": 1000}, {"x": 1700, "y": 650}], "E": 2}],
+      "path": {}
+    }
+  }
+  connect(computer.on_time, valves.u) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  connect(valves.y, thrusters.on_time) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  connect(thrusters.force, sat.force) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  connect(thrusters.torque, sat.torque) {"Dyad": {"edges": [{"S": 1, "M": [], "E": 2}], "path": {}}}
+  connect(sun.force, sat.force_env) {
+    "Dyad": {
+      "edges": [{"S": 1, "M": [{"x": 3900, "y": 950}, {"x": 3900, "y": 550}], "E": 2}],
+      "path": {}
+    }
+  }
+  connect(sun.torque, sat.torque_env) {
+    "Dyad": {
+      "edges": [{"S": 1, "M": [{"x": 3950, "y": 1000}, {"x": 3950, "y": 600}], "E": 2}],
+      "path": {}
+    }
+  }
+metadata {
+  "Dyad": {
+    "icons": {"default": "dyad://SatelliteGNC/GeoMission.svg"},
+    "labels": [
+      {
+        "label": "$(instance)",
+        "x": 500,
+        "y": 1110,
+        "layer": "icon",
+        "attrs": {"font-size": "170"}
+      }
+    ],
+    "doc": {"behavior": false}
+  }
+}
+end
+
+"Detumble, slew, settle and hold."
+analysis GeoAcquisition
+  extends TransientAnalysis(stop = 80.0, abstol = 1e-9, reltol = 1e-9)
+  parameter outage_start::Time = 1e9
+  parameter outage_stop::Time = 1e9
+  model = GeoMission(backend = backend, outage_start = outage_start, outage_stop = outage_stop) {}
+  structural parameter backend::String = "julia"
+relations
+end

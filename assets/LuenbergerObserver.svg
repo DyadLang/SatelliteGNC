@@ -1,47 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
-  <!-- Scaled so the outer block reaches the icon edge, where the connectors sit -->
-  <g transform="translate(500 500) scale(1.15) translate(-500 -500)">
-  <!-- Outer block -->
-  <rect x="80" y="80" width="840" height="840" rx="30" ry="30"
-        fill="#faf5ff" stroke="#6b21a8" stroke-width="8"/>
-
-  <!-- Eye symbol (observer "sees" the state) -->
-  <!-- Outer eye shape -->
-  <path d="M 200,460 Q 500,220 800,460 Q 500,700 200,460 Z"
-        fill="none" stroke="#6b21a8" stroke-width="7"/>
-  <!-- Iris -->
-  <circle cx="500" cy="460" r="110" fill="none" stroke="#7c3aed" stroke-width="6"/>
-  <!-- Pupil -->
-  <circle cx="500" cy="460" r="55" fill="#6b21a8"/>
-  <!-- Pupil highlight -->
-  <circle cx="520" cy="440" r="18" fill="#e9d5ff"/>
-
-  <!-- Estimation waves radiating from eye (observer sensing) -->
-  <path d="M 200,300 Q 160,260 200,220" fill="none" stroke="#a78bfa" stroke-width="4" opacity="0.7"/>
-  <path d="M 160,320 Q 110,270 160,200" fill="none" stroke="#a78bfa" stroke-width="3" opacity="0.5"/>
-  <path d="M 800,300 Q 840,260 800,220" fill="none" stroke="#a78bfa" stroke-width="4" opacity="0.7"/>
-  <path d="M 840,320 Q 890,270 840,200" fill="none" stroke="#a78bfa" stroke-width="3" opacity="0.5"/>
-
-  <!-- x-hat symbol below eye -->
-  <!-- Hat (caret) -->
-  <path d="M 440,760 L 500,710 L 560,760" fill="none" stroke="#6b21a8" stroke-width="7"/>
-  <!-- x body (two crossing lines) -->
-  <line x1="460" y1="770" x2="540" y2="850" stroke="#6b21a8" stroke-width="7"/>
-  <line x1="540" y1="770" x2="460" y2="850" stroke="#6b21a8" stroke-width="7"/>
-
-  <!-- Correction arrow (feedback loop, left side) -->
-  <path d="M 180,750 L 180,600" fill="none" stroke="#7c3aed" stroke-width="5"/>
-  <polygon points="172,605 180,580 188,605" fill="#7c3aed"/>
-
-  <!-- Input arrow (measurement, right side) -->
-  <path d="M 820,600 L 820,750" fill="none" stroke="#7c3aed" stroke-width="5"/>
-  <polygon points="812,745 820,770 828,745" fill="#7c3aed"/>
-
-  <!-- L gain badge (top-left) -->
-  <rect x="140" y="120" width="100" height="70" rx="10" ry="10"
-        fill="#ede9fe" stroke="#6b21a8" stroke-width="4"/>
-  <!-- L shape -->
-  <line x1="175" y1="135" x2="175" y2="175" stroke="#6b21a8" stroke-width="6"/>
-  <line x1="175" y1="175" x2="215" y2="175" stroke="#6b21a8" stroke-width="6"/>
-  </g>
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <path d="M150 640C280 260 420 260 520 480S740 720 850 400" fill="none" stroke="#334155" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M150 330C220 300 300 330 380 375S560 560 640 585S790 520 850 400" fill="none" stroke="#f59e0b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="40 32"/>
+  <path d="M210 340V480" fill="none" stroke="#2563eb" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M290 340V370" fill="none" stroke="#2563eb" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="850" cy="400" r="30" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
 </svg>

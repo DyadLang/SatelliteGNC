@@ -4,4 +4,27 @@
 ### Instead, update the Dyad source code and regenerate this file
 
 
-
+__dyad_run_test_case!(
+  SatelliteGNC.TestSatelliteOpenLoop,
+  "case1 for SatelliteGNC.TestSatelliteOpenLoop";
+  case_name="case1",
+  component_stem="TestSatelliteOpenLoop",
+  module_path=String[],
+  start=0e+0,
+  stop=1e+1,
+  abstol=1e-6,
+  reltol=1e-6,
+  solver=ODEAlg.Auto(),
+  params=Dict{String, Any}(),
+  initial_conditions=Tuple[],
+  expected_initial=Tuple[],
+  expected_final=Tuple[
+    (m -> m.sat.w[1], "sat.w[1]", 0.1, 0.00001, 1e-5),
+    (m -> m.sat.w[2], "sat.w[2]", 0, 0.00001, 1e-5),
+    (m -> m.sat.w[3], "sat.w[3]", 0, 0.00001, 1e-5),
+    (m -> m.sat.a[1], "sat.a[1]", 0.5, 0.00001, 1e-5),
+    (m -> m.sat.a[2], "sat.a[2]", 0, 0.00001, 1e-5),
+    (m -> m.sat.a[3], "sat.a[3]", 0, 0.00001, 1e-5),
+  ],
+  signals=Tuple[],
+)

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <path d="M120 640A400 190 0 1 1 880 640" fill="none" stroke="#94a3b8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="30 30"/>
+  <circle cx="500" cy="720" r="150" fill="#60a5fa" stroke="#1e40af" stroke-width="14"/>
+  <path d="M400 700Q470 640 520 700T600 760" fill="none" stroke="#16a34a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="215.0" y="273.5" width="180.5" height="133.0" rx="6" fill="#2563eb" stroke="#1e40af" stroke-width="10"/>
+  <rect x="604.5" y="273.5" width="180.5" height="133.0" rx="6" fill="#2563eb" stroke="#1e40af" stroke-width="10"/>
+  <path d="M395.5 340H604.5" fill="none" stroke="#94a3b8" stroke-width="15.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="424.0" y="235.5" width="152.0" height="209.0" rx="12" fill="#e2e8f0" stroke="#334155" stroke-width="12"/>
+  <path d="M180 170L194 206L230 220L194 234L180 270L166 234L130 220L166 206Z" fill="#f59e0b"/>
+  <path d="M840 120L857 163L900 180L857 197L840 240L823 197L780 180L823 163Z" fill="#f59e0b"/>
+</svg>

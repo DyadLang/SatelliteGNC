@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Block outline: the connectors sit on its left and right edges -->
+  <rect x="15" y="15" width="970" height="970" rx="30" ry="30" fill="#f8fafc" stroke="#334155" stroke-width="8"/>
+  <path d="M150 620C300 150 420 250 520 480S740 700 850 350" fill="none" stroke="#94a3b8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M210 780V462" fill="none" stroke="#2563eb" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="210" cy="462" r="24" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
+  <path d="M340 780V298" fill="none" stroke="#2563eb" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="340" cy="298" r="24" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
+  <path d="M470 780V383" fill="none" stroke="#2563eb" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="470" cy="383" r="24" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
+  <path d="M600 780V583" fill="none" stroke="#2563eb" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="600" cy="583" r="24" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
+  <path d="M730 780V562" fill="none" stroke="#2563eb" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="730" cy="562" r="24" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
+  <path d="M820 780V425" fill="none" stroke="#2563eb" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="820" cy="425" r="24" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
+  <path d="M150 780H850" fill="none" stroke="#334155" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

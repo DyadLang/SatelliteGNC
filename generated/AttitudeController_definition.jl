@@ -5,57 +5,31 @@
 
 
 @doc Markdown.doc"""
-   AttitudeController(; name, Kp_x, Kp_y, Kp_z, Kd_x, Kd_y, Kd_z, Ixx_ff, Iyy_ff, Izz_ff, __overrides)
+   AttitudeController(; name, Kp, Kd, J, __overrides)
 
+Three-axis attitude controller: a proportional term on the angle error, a derivative
+term on the rate error, and the torque the reference motion itself needs.
 
-3-axis PD attitude controller with feedforward.
-
-Computes torque commands from attitude error, rate error, and feedforward:
-  τ_i = -Kp_i * (angle_i - ref_i) - Kd_i * (ω_i - ω_ref_i) + I_i * α_ref_i
-
-The feedforward term (I * α_ref) eliminates steady-state tracking lag during
-ramp/coast trajectory phases.
-
-Inputs: reference angles, reference rates, feedforward accelerations,
-        measured angles, measured angular velocities.
-Outputs: commanded torques in the body frame.
+  torque = -Kp (angles - angle_ref) - Kd (rate - rate_ref) + J accel_ref
 
 ## Parameters:
 
 | Name         | Description                         | Units  |   Default value |
 | ------------ | ----------------------------------- | ------ | --------------- |
-| `Kp_x`         | Proportional gains                         | --  |   5.0 |
-| `Kp_y`         |                          | --  |   4.0 |
-| `Kp_z`         |                          | --  |   3.0 |
-| `Kd_x`         | Derivative gains                         | --  |   20.0 |
-| `Kd_y`         |                          | --  |   16.0 |
-| `Kd_z`         |                          | --  |   12.0 |
-| `Ixx_ff`         | Feedforward inertias (must match plant)                         | --  |   10.0 |
-| `Iyy_ff`         |                          | --  |   8.0 |
-| `Izz_ff`         |                          | --  |   6.0 |
+| `Kp`         | Proportional gains (N m/rad)                         | --  |   [5.0, 4.0, 3.0] |
+| `Kd`         | Derivative gains (N m s/rad)                         | --  |   [20.0, 16.0, 12.0] |
+| `J`         | Moments of inertia, matching the spacecraft (kg m^2)                         | --  |   [10.0, 8.0, 6.0] |
 
 ## Connectors
 
- * `phi_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `theta_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `psi_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `wx_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `wy_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `wz_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `ax_ff` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `ay_ff` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `az_ff` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `phi_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `theta_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `psi_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `wx_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `wy_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `wz_meas` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
- * `tau_x` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `tau_y` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
- * `tau_z` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
+ * `angles` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `rate` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `angle_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `rate_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `accel_ref` - This connector represents a real signal as an input to a component ([`RealInput`](@ref))
+ * `torque` - This connector represents a real signal as an output from a component ([`RealOutput`](@ref))
 """
-@component function AttitudeController(; name = nothing, var"Kp_x"=Float64(5.0), var"Kp_y"=Float64(4.0), var"Kp_z"=Float64(3.0), var"Kd_x"=Float64(20.0), var"Kd_y"=Float64(16.0), var"Kd_z"=Float64(12.0), var"Ixx_ff"=Float64(10.0), var"Iyy_ff"=Float64(8.0), var"Izz_ff"=Float64(6.0), __overrides = Dict{String, Any}())
+@component function AttitudeController(; name = nothing, var"Kp"=[Float64(5.0), Float64(4.0), Float64(3.0)], var"Kd"=[Float64(20.0), Float64(16.0), Float64(12.0)], var"J"=[Float64(10.0), Float64(8.0), Float64(6.0)], __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -74,15 +48,9 @@ Outputs: commanded torques in the body frame.
   __bindings = Dict{Symbolics.SymbolicT, Symbolics.SymbolicT}()
 
   ### Keyword argument overrides
-  haskey(__overrides, "Kp_x") && (Kp_x = pop!(__overrides, "Kp_x"))
-  haskey(__overrides, "Kp_y") && (Kp_y = pop!(__overrides, "Kp_y"))
-  haskey(__overrides, "Kp_z") && (Kp_z = pop!(__overrides, "Kp_z"))
-  haskey(__overrides, "Kd_x") && (Kd_x = pop!(__overrides, "Kd_x"))
-  haskey(__overrides, "Kd_y") && (Kd_y = pop!(__overrides, "Kd_y"))
-  haskey(__overrides, "Kd_z") && (Kd_z = pop!(__overrides, "Kd_z"))
-  haskey(__overrides, "Ixx_ff") && (Ixx_ff = pop!(__overrides, "Ixx_ff"))
-  haskey(__overrides, "Iyy_ff") && (Iyy_ff = pop!(__overrides, "Iyy_ff"))
-  haskey(__overrides, "Izz_ff") && (Izz_ff = pop!(__overrides, "Izz_ff"))
+  haskey(__overrides, "Kp") && (Kp = pop!(__overrides, "Kp"))
+  haskey(__overrides, "Kd") && (Kd = pop!(__overrides, "Kd"))
+  haskey(__overrides, "J") && (J = pop!(__overrides, "J"))
 
   ### Structural Parameters (functions)
 
@@ -97,55 +65,25 @@ Outputs: commanded torques in the body frame.
   ### Deferred assignment (default values that depend on final parameters)
 
   ### Symbolic Parameters
-  __local__Kp_x = Kp_x
-  append!(__params, @parameters (Kp_x::Real), [description = "Proportional gains"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Kp_x, __local__Kp_x)
-  __local__Kp_y = Kp_y
-  append!(__params, @parameters (Kp_y::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Kp_y, __local__Kp_y)
-  __local__Kp_z = Kp_z
-  append!(__params, @parameters (Kp_z::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Kp_z, __local__Kp_z)
-  __local__Kd_x = Kd_x
-  append!(__params, @parameters (Kd_x::Real), [description = "Derivative gains"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Kd_x, __local__Kd_x)
-  __local__Kd_y = Kd_y
-  append!(__params, @parameters (Kd_y::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Kd_y, __local__Kd_y)
-  __local__Kd_z = Kd_z
-  append!(__params, @parameters (Kd_z::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Kd_z, __local__Kd_z)
-  __local__Ixx_ff = Ixx_ff
-  append!(__params, @parameters (Ixx_ff::Real), [description = "Feedforward inertias (must match plant)"])
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Ixx_ff, __local__Ixx_ff)
-  __local__Iyy_ff = Iyy_ff
-  append!(__params, @parameters (Iyy_ff::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Iyy_ff, __local__Iyy_ff)
-  __local__Izz_ff = Izz_ff
-  append!(__params, @parameters (Izz_ff::Real))
-  __dyad_seed_parameter!(__initial_conditions, __bindings, Izz_ff, __local__Izz_ff)
+  __local__Kp = Kp
+  append!(__params, @parameters (Kp[1:3]::Real), [description = "Proportional gains (N m/rad)"])
+  __dyad_seed_parameter!(__initial_conditions, __bindings, Kp, __local__Kp)
+  __local__Kd = Kd
+  append!(__params, @parameters (Kd[1:3]::Real), [description = "Derivative gains (N m s/rad)"])
+  __dyad_seed_parameter!(__initial_conditions, __bindings, Kd, __local__Kd)
+  __local__J = J
+  append!(__params, @parameters (J[1:3]::Real), [description = "Moments of inertia, matching the spacecraft (kg m^2)"])
+  __dyad_seed_parameter!(__initial_conditions, __bindings, J, __local__J)
 
   ### Final Parameters (assignments)
 
   ### Final Path Parameters
-  append!(__vars, @variables (phi_ref(t)::Real), [input = true])
-  append!(__vars, @variables (theta_ref(t)::Real), [input = true])
-  append!(__vars, @variables (psi_ref(t)::Real), [input = true])
-  append!(__vars, @variables (wx_ref(t)::Real), [input = true])
-  append!(__vars, @variables (wy_ref(t)::Real), [input = true])
-  append!(__vars, @variables (wz_ref(t)::Real), [input = true])
-  append!(__vars, @variables (ax_ff(t)::Real), [input = true])
-  append!(__vars, @variables (ay_ff(t)::Real), [input = true])
-  append!(__vars, @variables (az_ff(t)::Real), [input = true])
-  append!(__vars, @variables (phi_meas(t)::Real), [input = true])
-  append!(__vars, @variables (theta_meas(t)::Real), [input = true])
-  append!(__vars, @variables (psi_meas(t)::Real), [input = true])
-  append!(__vars, @variables (wx_meas(t)::Real), [input = true])
-  append!(__vars, @variables (wy_meas(t)::Real), [input = true])
-  append!(__vars, @variables (wz_meas(t)::Real), [input = true])
-  append!(__vars, @variables (tau_x(t)::Real), [output = true])
-  append!(__vars, @variables (tau_y(t)::Real), [output = true])
-  append!(__vars, @variables (tau_z(t)::Real), [output = true])
+  append!(__vars, @variables (angles(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (rate(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (angle_ref(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (rate_ref(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (accel_ref(t)[1:3]::Real), [input = true])
+  append!(__vars, @variables (torque(t)[1:3]::Real), [output = true])
 
   ### Variables (declarations)
 
@@ -167,9 +105,11 @@ Outputs: commanded torques in the body frame.
   __assertions = []
 
   ### Equations
-  push!(__eqs, tau_x ~ -(Kp_x * (phi_meas - phi_ref)) - Kd_x * (wx_meas - wx_ref) + Ixx_ff * ax_ff)
-  push!(__eqs, tau_y ~ -(Kp_y * (theta_meas - theta_ref)) - Kd_y * (wy_meas - wy_ref) + Iyy_ff * ay_ff)
-  push!(__eqs, tau_z ~ -(Kp_z * (psi_meas - psi_ref)) - Kd_z * (wz_meas - wz_ref) + Izz_ff * az_ff)
+
+  ### Control Structures
+  for i in 1:3
+    push!(__eqs, torque[i] ~ -(Kp[i] * (angles[i] - angle_ref[i])) - Kd[i] * (rate[i] - rate_ref[i]) + J[i] * accel_ref[i])
+  end
 
   # Return completely constructed System
   return System(__eqs, ModelingToolkit.t_nounits, __vars, __params; systems=__systems, initial_conditions=__initial_conditions, guesses=__guesses, name, initialization_eqs=__initialization_eqs, bindings=__bindings, assertions=__assertions)
