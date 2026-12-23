@@ -113,7 +113,7 @@ const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padSt
 const events = new EventSource('events');
 events.addEventListener('setup', e => {
   const s = JSON.parse(e.data); buildJets(s.mounts, s.directions);
-  $('who').textContent = {generated: 'Flown by C code generated from the Dyad model', process: 'Flown by the compiled Julia library, in its own process', library: 'Flown by the compiled Julia library', julia: 'Flown by the Julia source'}[s.backend];
+  $('who').textContent = 'Flown by C code generated from the Dyad model';
 });
 events.onerror = () => note('Lost contact with the simulation. Start scripts/fly_live.jl again; this page reconnects by itself.');
 events.onmessage = e => {

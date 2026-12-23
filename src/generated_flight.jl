@@ -2,10 +2,10 @@
 #
 #   dyad/flight_software.dyad  --generate_flight_code-->  flight/generated/gnc.c
 #   flight/generated/gnc.c     --compile_flight_code-->   flight/build/generated/libgnc_generated.so
-#   that library               --GeneratedBackend-->      GeoMission(backend = "generated")
+#   that library               --GeneratedCode-->         GeoMission(backend = "generated")
 
-const GENERATED_CODE = joinpath(pkgdir(GNCFlight), "generated")
-const GENERATED_BUILD = joinpath(pkgdir(GNCFlight), "build", "generated")
+const GENERATED_CODE = joinpath(@__DIR__, "..", "flight", "generated") |> normpath
+const GENERATED_BUILD = joinpath(@__DIR__, "..", "flight", "build", "generated") |> normpath
 const CONTROL_PERIOD = 0.1
 
 # Arguments of the C step function, in order, with the number of elements in each.
@@ -125,8 +125,11 @@ function compile_flight_code(library = generated_library(); source = GENERATED_C
     mkpath(dirname(library))
     files = joinpath.(source, ["gnc.c", "gnc_config.c"])
     partial = tempname(dirname(library))        # several workers may compile at once
+    compiler = split(get(ENV, "CC", "cc"))
+    isnothing(Sys.which(first(compiler))) && error("""no C compiler `$(first(compiler))` found. \
+        Install one, set CC, or fly the Dyad blocks instead with `backend = "model"`.""")
     # Without -ffp-contract=off the compiler may round differently from the Dyad model.
-    run(`$(split(get(ENV, "CC", "cc"))) -std=c11 -O2 -ffp-contract=off -fno-fast-math -shared -fPIC
+    run(`$compiler -std=c11 -O2 -ffp-contract=off -fno-fast-math -shared -fPIC
         -I$source $flags $files -o $partial -lm`)
     mv(partial, library; force = true)
     library
@@ -145,7 +148,7 @@ function current_library()
 end
 
 "The C generated from Dyad, compiled and loaded into this process. It keeps its own state."
-struct GeneratedBackend <: Backend
+struct GeneratedCode
     step::Ptr{Cvoid}
     config::Ptr{Cvoid}
     memory::Vector{UInt64}
@@ -158,13 +161,11 @@ function load_generated(library = current_library())
     bytes = unsafe_load(Ptr{Csize_t}(Libdl.dlsym(lib, :gnc_state_size)))
     memory = zeros(UInt64, cld(bytes, 8))
     ccall(Libdl.dlsym(lib, :gnc_reset), Cvoid, (Ptr{UInt64},), memory)
-    GeneratedBackend(Libdl.dlsym(lib, :gnc_step_c), Libdl.dlsym(lib, :gnc_config), memory,
+    GeneratedCode(Libdl.dlsym(lib, :gnc_step_c), Libdl.dlsym(lib, :gnc_config), memory,
         [zeros(n) for (_, n) in FLIGHT_OUTPUTS], [Ref(false) for _ in FLIGHT_OUTPUTS])
 end
 
-# The parameters are the ones in the Dyad model, compiled into the library; `cfg` is
-# the hand-written software's copy. A test checks that the two agree.
-function step!(b::GeneratedBackend, cfg, st, in)
+function step!(b::GeneratedCode, in)
     y, p = b.outputs, b.present
     ccall(b.step, Cvoid,
         (Ref{Quat}, Float64, Ref{Vec3}, Ref{Quat}, Bool, Ptr{Cvoid},
@@ -174,7 +175,7 @@ function step!(b::GeneratedBackend, cfg, st, in)
         in.tracker_q, in.tracker_valid, in.gyro, in.command, true, b.config,
         y[1], p[1], y[2], p[2], y[3], p[3], y[4], p[4], y[5], p[5], y[6], p[6], y[7], p[7], b.memory)
     all(getindex, p) || error("the generated flight software produced no output")
-    st, flight_output(y...)
+    flight_output(y...)
 end
 
 flight_output(on_time, q, rate, bias, q_ref, torque, mode) =
@@ -184,35 +185,29 @@ flight_output(on_time, q, rate, bias, q_ref, torque, mode) =
 The Dyad blocks of `FlightSoftware`, stepped outside a simulation by Julia code. The
 same compiled equations become the C, so the two must agree to the last bit.
 """
-struct ModelBackend{N, E, C} <: Backend
+struct DyadBlocks{N, E, C}
     node::N
     executable::E
     config::C
 end
 
-function load_model(node = flight_node())
+function load_blocks(node = flight_node())
     executable = in_world(SynchToolkit.SynchJulia.SynchExecutable, node,
         SynchToolkit.node(node), node.input_types; backend = :julia)
     in_world(SynchToolkit.SynchJulia.reset!, node, executable)
-    ModelBackend(node, executable, default_config(node))
+    DyadBlocks(node, executable, default_config(node))
 end
 
-function step!(b::ModelBackend, cfg, st, in)
+function step!(b::DyadBlocks, in)
     types = b.node.input_types.parameters
     vector(T, x) = in_world(T, b.node, Tuple(x))
     y = in_world(SynchToolkit.SynchJulia.step!, b.node, b.executable, vector(types[1], in.tracker_q),
         Float64(in.tracker_valid), vector(types[3], in.gyro), vector(types[4], in.command), true, b.config)
-    st, flight_output(values(y)...)
+    flight_output(values(y)...)
 end
 
-"Feed recorded measurements to a copy of the flight software and return its outputs."
-function replay(backend::Backend, inputs, cfg = FlightConfig())
-    st = GNCFlight.initial_state(cfg)
-    map(inputs) do in
-        st, out = step!(backend, cfg, st, in)
-        out
-    end
-end
+"Feed recorded measurements to a fresh copy of the flight software and return its outputs."
+replay(software, inputs) = map(in -> step!(software, in), inputs)
 
 """
     fault_cases(inputs)
@@ -224,7 +219,7 @@ ground, and a spacecraft at rest, already at its target.
 function fault_cases(inputs)
     change(edit) = [edit(k, in) for (k, in) in enumerate(inputs)]
     gyro(in, g) = FlightInput(in.tracker_q, g, in.tracker_valid, in.command)
-    new_target = GNCFlight.euler321(-0.5, 0.2, 1.0)
+    new_target = euler321(-0.5, 0.2, 1.0)
     bad_gyro = Dict(300 => Vec3(NaN, 0, 0), 301 => Vec3(0, Inf, 0), 302 => Vec3(0, 0, -20))
     still = FlightInput(Quat(0, 0, 0, 1), zero(Vec3), 1, Quat(0, 0, 0, 1))
     Dict("impossible gyro readings" => change((k, in) -> gyro(in, get(bad_gyro, k, in.gyro))),

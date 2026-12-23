@@ -1,12 +1,6 @@
 """
-Flight computer: runs one step of the flight software in `flight/` every cycle.
-
-`backend` chooses which copy of the software flies:
-
-- `"generated"`: the C code generated from the Dyad component `FlightSoftware`
-- `"julia"`: the independent Julia version, called directly
-- `"library"`: that Julia version compiled to a shared library
-- `"process"`: the same library in its own process, exchanging bytes
+Flight computer: runs one step of the C flight software every cycle. The C is generated
+from the Dyad component `FlightSoftware`, which has the same connectors.
 
 Implemented in `src/flight_computer.jl`.
 """
@@ -203,8 +197,6 @@ external component FlightComputer@[input clk extends Discrete]
       "tags": []
     }
   }
-  "Which copy of the flight software to run"
-  structural parameter backend::String = "julia"
 relations
 metadata {
   "Dyad": {

@@ -14,13 +14,13 @@ software stops the spin, turns the craft to its target and holds it there.
 
 | Name         | Description                         | Units  |   Default value |
 | ------------ | ----------------------------------- | ------ | --------------- |
-| `backend`         | Which copy of the flight software to run                         | --  |   "julia" |
+| `backend`         | What flies: `generated` for the C flight code, `model` for the Dyad blocks it is made from                         | --  |   "generated" |
 | `attitude0`         | Attitude at release                         | --  |   SatelliteGN..., 0.3, 0.9) |
 | `rate0`         | Spin at release, body axes (rad/s)                         | --  |   [0.03, -0.04, 0.05] |
 | `outage_start`         | Start of a star tracker outage; never, by default                         | s  |   1e9 |
 | `outage_stop`         | End of the outage                         | s  |   1e9 |
 """
-@component function GeoMission(; name = nothing, var"backend"="julia", var"attitude0"=SatelliteGNC.attitude_quaternion(-0.4, 0.3, 0.9), var"rate0"=[0.03, -0.04, 0.05], var"outage_start"=Float64(1000000000.0), var"outage_stop"=Float64(1000000000.0), __overrides = Dict{String, Any}())
+@component function GeoMission(; name = nothing, var"backend"="generated", var"attitude0"=SatelliteGNC.attitude_quaternion(-0.4, 0.3, 0.9), var"rate0"=[0.03, -0.04, 0.05], var"outage_start"=Float64(1000000000.0), var"outage_stop"=Float64(1000000000.0), __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -101,7 +101,7 @@ software stops the spin, turns the craft to its target and holds it there.
   # Subcomponent computer of type SatelliteGNC.FlightComputer
   __sub_computer_overrides = __pop_subcomponent_overrides!(__overrides, "computer")
   if backend != "model"
-    push!(__systems, @named computer = SatelliteGNC.FlightComputer(; backend=backend, __symbol_overrides(__sub_computer_overrides)...))
+    push!(__systems, @named computer = SatelliteGNC.FlightComputer(; __symbol_overrides(__sub_computer_overrides)...))
   end
   # Subcomponent software of type SatelliteGNC.FlightSoftware
   __sub_software_overrides = __pop_subcomponent_overrides!(__overrides, "software")

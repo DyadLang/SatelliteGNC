@@ -9,7 +9,7 @@ const RESULTS = mkpath(joinpath(pkgdir(SG), "results"))
 const CODE = SG.GENERATED_CODE
 
 if ARGS == ["replay"]           # in a process of its own, as gcov writes its data at exit
-    simulator = SG.Simulator(backend = "generated", duration = 160.0)
+    simulator = SG.Simulator(duration = 160.0)
     nominal = SG.fly(simulator)
     SG.fly(simulator; outage = (15.0, 35.0))
     foreach(inputs -> SG.replay(SG.load_generated(), inputs), values(SG.fault_cases(nominal.inputs)))

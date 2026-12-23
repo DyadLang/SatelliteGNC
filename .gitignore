@@ -16,6 +16,5 @@
 /docs/src/connectors
 
 # Compiled flight software
-/flight/build/gnc/
-/flight/build/generated/
+/flight/build/
 /results/

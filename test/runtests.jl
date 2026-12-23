@@ -45,7 +45,7 @@ end
 end
 
 @testset "Live mission with disturbances" begin
-    live = SG.LiveMission()                                 # flies the generated C
+    live = SG.LiveMission()
     after(seconds) = (foreach(_ -> SG.advance!(live), 1:round(Int, 10seconds)); SG.snapshot(live))
     on_target(s) = s.mode == 4 && s.error < 0.1 && s.rate < 0.05
     @test on_target(after(60))
@@ -64,21 +64,7 @@ end
     @test maximum(_ -> SG.snapshot(SG.advance!(live)).knowledge, 1:300) < 0.02
     SG.point!(live, earth)
     state = after(150)
-    aim = SG.GNCFlight.qmul(SG.GNCFlight.qmul(state.q, SG.Quat(SG.BORESIGHT..., 0)), SG.GNCFlight.qconj(state.q))
+    aim = SG.qmul(SG.qmul(state.q, SG.Quat(SG.BORESIGHT..., 0)), SG.qconj(state.q))
     @test acosd(clamp(sum(aim[1:3] .* earth) / hypot(earth...), -1, 1)) < 0.5
     @test_throws ArgumentError SG.toggle_jet!(live, 9)
-    close(live)
-end
-
-# Built by `julia +release flight/build/build.jl`.
-if isdir(joinpath(@__DIR__, "..", "flight", "build", "gnc"))
-    @testset "Compiled flight software: $backend" for backend in ("library", "process")
-        compiled = SG.Simulator(; backend, duration = 160.0)
-        @test same(nominal, SG.fly(compiled))
-        case = SG.disperse(3)
-        @test same(SG.fly(simulator, case; outage = (15.0, 35.0)), SG.fly(compiled, case; outage = (15.0, 35.0)))
-    end
-else
-    @warn "Compiled flight software not built; its tests are skipped. Run `julia +release flight/build/build.jl`."
-    @test_skip "compiled flight software"
 end

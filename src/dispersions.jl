@@ -53,7 +53,7 @@ settings(x::SunTruth, m) = [m.sun.arm => Vector(x.arm), m.sun.reflectivity => x.
 
 "Attitude and spin when the launch vehicle lets go."
 Base.@kwdef struct ReleaseTruth
-    attitude::Quat = GNCFlight.euler321(-0.4, 0.3, 0.9)
+    attitude::Quat = euler321(-0.4, 0.3, 0.9)
     rate::Vec3 = Vec3(0.03, -0.04, 0.05)
 end
 disperse(rng::AbstractRNG, ::ReleaseTruth) =

@@ -8,7 +8,7 @@ using Distributed, Printf
 
 const CASES = parse(Int, get(ARGS, 1, "300"))
 const WORKERS = parse(Int, get(ARGS, 2, string(min(8, max(1, Sys.CPU_THREADS ÷ 2)))))
-const BACKEND = get(ARGS, 3, "julia")
+const BACKEND = get(ARGS, 3, "generated")
 const OUT = joinpath(dirname(@__DIR__), "results")
 
 addprocs(WORKERS; exeflags = ["--project=$(Base.active_project())", "--threads=1"])

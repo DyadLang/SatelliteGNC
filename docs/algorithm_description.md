@@ -21,18 +21,9 @@ with 2×10⁻⁵ rad/s of noise and a constant offset the software does not know
 
 ## One cycle of flight software (`FlightSoftware`)
 
-It runs every 0.1 s, takes in the measurements and gives out the valve commands. The same
-algorithms exist twice: as Dyad blocks, which become the C flight code, and as an
-independent Julia version (`gnc_step` in `flight/src/step.jl`).
-
-| Step | Dyad component | Julia file |
-|---|---|---|
-| Screen | `MeasurementScreen` | `step.jl` |
-| Navigate | `AttitudeFilter` | `navigation.jl` |
-| Choose a mode | `ModeLogic` | `modes.jl` |
-| Guide | `SlewGuidance` | `guidance.jl` |
-| Control | `AttitudeTracker` | `control.jl` |
-| Allocate | `PulseAllocator` | `allocation.jl` |
+It runs every 0.1 s, takes in the measurements and gives out the valve commands. Six Dyad
+components do the work, and the C flight code is generated from them: `MeasurementScreen`,
+`AttitudeFilter`, `ModeLogic`, `SlewGuidance`, `AttitudeTracker` and `PulseAllocator`.
 
 1. **Screen.** A measurement that is not finite, or a tracker solution marked invalid, is
    not used. The same goes for a corrupted command from the ground.
@@ -91,14 +82,6 @@ gives identical output over 6600 recorded cycles.
 If the C is given a number outside a function's domain, such as an infinite angle for `sin`,
 it prints a message and stops the program. `MeasurementScreen` keeps such numbers out. Flight
 use would need a safer response: the function to change is `synch_fatal` in `synchjulia.h`.
-
-The Julia version avoids the problem in its own way:
-
-- its 3×3 products and inverse are written out with plain `*` and `+`
-  (`linear_algebra.jl`);
-- every x86 library is built for the same instruction set.
-
-The Julia version's output was identical on x86 with and without that instruction, and on emulated ARM64.
 
 ## Requirements (`src/requirements.jl`)
 

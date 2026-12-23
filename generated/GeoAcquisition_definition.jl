@@ -6,7 +6,7 @@
 
 using DyadInterface
 using DyadInterface: AbstractTransientAnalysisSpec, TransientAnalysisSpec
-@component function GeoAcquisition__System(; name = nothing, var"alg"=ODEAlg.AutoImplicit(), var"start"=0, var"stop"=80.0, var"abstol"=1e-9, var"reltol"=1e-9, var"saveat"=0, var"dtmax"=0, var"dt"=0, var"tstops"=[], var"automatic_discontinuity_detection"=false, var"optimize"=OptimizationLevel.Aggressive(), var"progress"=true, var"respecialize"=false, var"specialization"=SpecializationLevel.Despecialize(), var"verbose"=DEVerbosity.Standard(), var"log_file"="", var"maxiters"=0, var"inline_linear_sccs"=true, var"outage_start"=1000000000.0, var"outage_stop"=1000000000.0, var"backend"="julia", __overrides = Dict{String, Any}())
+@component function GeoAcquisition__System(; name = nothing, var"alg"=ODEAlg.AutoImplicit(), var"start"=0, var"stop"=80.0, var"abstol"=1e-9, var"reltol"=1e-9, var"saveat"=0, var"dtmax"=0, var"dt"=0, var"tstops"=[], var"automatic_discontinuity_detection"=false, var"optimize"=OptimizationLevel.Aggressive(), var"progress"=true, var"respecialize"=false, var"specialization"=SpecializationLevel.Despecialize(), var"verbose"=DEVerbosity.Standard(), var"log_file"="", var"maxiters"=0, var"inline_linear_sccs"=true, var"outage_start"=1000000000.0, var"outage_stop"=1000000000.0, var"backend"="generated", __overrides = Dict{String, Any}())
   isnothing(name) && throw(ArgumentError("""
     The `name` keyword must be provided. Please consider using the `@named` macro,
     like so:
@@ -195,7 +195,7 @@ export GeoAcquisition__System
   var"inline_linear_sccs"::Bool = true
   var"outage_start"::Float64 = 1000000000.0
   var"outage_stop"::Float64 = 1000000000.0
-  var"backend"::String = "julia"
+  var"backend"::String = "generated"
   # A 60 kg satellite in geostationary orbit, just released and tumbling. The flight
   # software stops the spin, turns the craft to its target and holds it there.
   var"model"::Union{Nothing, System} = SatelliteGNC.GeoMission(; name=:GeoMission, backend=backend)

@@ -44,7 +44,7 @@ component GeoMission
     }
   }
   "Flight computer"
-  computer = FlightComputer(backend = backend) if backend != "model" {
+  computer = FlightComputer() if backend != "model" {
     "Dyad": {
       "placement": {
         "diagram": {"iconName": "default", "x1": 1900, "y1": 350, "x2": 2300, "y2": 750, "rot": 0}
@@ -99,8 +99,8 @@ component GeoMission
       }
     }
   }
-  "Which copy of the flight software to run"
-  structural parameter backend::String = "julia"
+  "What flies: `generated` for the C flight code, `model` for the Dyad blocks it is made from"
+  structural parameter backend::String = "generated"
   "Attitude at release"
   parameter attitude0::Real[4] = SatelliteGNC.attitude_quaternion(-0.4, 0.3, 0.9)
   "Spin at release, body axes (rad/s)"
@@ -228,6 +228,6 @@ analysis GeoAcquisition
   parameter outage_start::Time = 1e9
   parameter outage_stop::Time = 1e9
   model = GeoMission(backend = backend, outage_start = outage_start, outage_stop = outage_stop) {}
-  structural parameter backend::String = "julia"
+  structural parameter backend::String = "generated"
 relations
 end
