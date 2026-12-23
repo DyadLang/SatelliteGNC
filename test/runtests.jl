@@ -42,6 +42,32 @@ end
     @test !SG.passed(SG.verify(SG.PointingError(limit = 1e-6), nominal))
 end
 
+@testset "Live mission with disturbances" begin
+    live = SG.LiveMission(backend = "julia")
+    after(seconds) = (foreach(_ -> SG.advance!(live), 1:round(Int, 10seconds)); SG.snapshot(live))
+    on_target(s) = s.mode == 4 && s.error < 0.1 && s.rate < 0.05
+    @test on_target(after(60))
+    SG.bump!(live, [0.1, 0.05, -0.12])                      # 9 deg/s
+    @test after(0.5).mode == 1
+    @test on_target(after(90))
+    SG.blind!(live, 20.0)
+    @test after(10).mode == 5
+    @test on_target(after(80))
+    earth = -SG.snapshot(live).position
+    SG.point!(live, earth)
+    SG.toggle_jet!(live, 3)
+    state = after(150)
+    @test on_target(state)
+    SG.point!(live, [0, 0, 1])                              # estimate and truth from one cycle
+    @test maximum(_ -> SG.snapshot(SG.advance!(live)).knowledge, 1:300) < 0.02
+    SG.point!(live, earth)
+    state = after(150)
+    aim = SG.GNCFlight.qmul(SG.GNCFlight.qmul(state.q, SG.Quat(SG.BORESIGHT..., 0)), SG.GNCFlight.qconj(state.q))
+    @test acosd(clamp(sum(aim[1:3] .* earth) / hypot(earth...), -1, 1)) < 0.5
+    @test_throws ArgumentError SG.toggle_jet!(live, 9)
+    close(live)
+end
+
 # Built by `julia +release flight/build/build.jl`.
 if isdir(joinpath(@__DIR__, "..", "flight", "build", "gnc"))
     @testset "Compiled flight software: $backend" for backend in ("library", "process")

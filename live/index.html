@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satellite flight software, live</title>
+<style>
+  :root { --ink:#eef2f8; --soft:#a3b0c4; --line:#2a3750; --panel:rgba(10,16,28,.82); --blue:#5aa9ff; --amber:#ffb84d; --red:#ff6b6b; --green:#4cd6a0 }
+  * { box-sizing:border-box }
+  html, body { margin:0; height:100%; background:#03060d; color:var(--ink); font:15px/1.4 system-ui, sans-serif }
+  canvas#space { position:fixed; inset:0; width:100%; height:100%; display:block; cursor:crosshair; touch-action:none }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px }
+  #status { left:16px; top:16px; width:290px }
+  #controls { right:16px; top:16px; width:250px }
+  h1 { font-size:16px; margin:0 0 2px; font-weight:650 } h2 { font-size:13px; margin:14px 0 6px; font-weight:600; color:var(--soft) }
+  p { margin:0; color:var(--soft); font-size:13px }
+  #modes { list-style:none; margin:12px 0; padding:0; display:grid; gap:2px }
+  #modes li { padding:4px 9px; border-radius:6px; color:var(--soft) }
+  #modes li.on { background:#1d4f8f; color:#fff; font-weight:600 } #modes li.on.safe { background:#8a4b00 }
+  dl { display:grid; grid-template-columns:1fr auto; gap:2px 10px; margin:0 } dt { color:var(--soft) } dd { margin:0; font-variant-numeric:tabular-nums; text-align:right }
+  .chart { width:100%; height:52px; display:block }
+  button { font:inherit; color:var(--ink); background:#16223a; border:1px solid var(--line); border-radius:7px; padding:7px 10px; cursor:pointer }
+  button:hover { background:#20304f } button:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+  .stack { display:grid; gap:6px } .row { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px }
+  button[aria-pressed=true] { border-color:var(--blue); background:#1d4f8f }
+  #jets { display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
+  #jets button { position:relative; overflow:hidden; padding:6px 0 } #jets i { position:absolute; left:0; bottom:0; height:4px; width:0; background:var(--amber) }
+  #jets button[aria-pressed=true] { background:#5a1e26; border-color:var(--red); text-decoration:line-through }
+  #note { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); max-width:min(560px,92vw); text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 14px }
+  @media (max-width:760px) { #status, #controls { position:relative; inset:0; width:auto; margin:10px } #status { margin-top:56vh } canvas#space { position:absolute; height:55vh } #note { position:absolute; width:max-content; bottom:auto; top:calc(55vh - 62px) } }
+</style>
+<canvas id="space" aria-label="The satellite in orbit. Click a point in the sky to aim the antenna there."></canvas>
+<section class="panel" id="status">
+  <h1>Satellite, <span id="clock">0:00</span> after release</h1>
+  <p id="who">Connecting…</p>
+  <ol id="modes"><li>Stop spinning</li><li>Turn to target</li><li>Settle</li><li>On target</li><li class="safe">Safe: no star tracker</li></ol>
+  <dl><dt>Angle from target</dt><dd id="error"></dd></dl><canvas class="chart" id="c1"></canvas>
+  <dl><dt>Turn rate</dt><dd id="rate"></dd></dl><canvas class="chart" id="c2"></canvas>
+  <dl><dt>Attitude estimate off by</dt><dd id="knowledge"></dd><dt>Propellant used</dt><dd id="propellant"></dd><dt>Star tracker</dt><dd id="tracker"></dd></dl>
+</section>
+<section class="panel" id="controls">
+  <h1>Point the antenna</h1><p>Click anywhere in the view, or:</p>
+  <div class="row" style="margin-top:8px"><button id="earth">At Earth</button><button id="sun">At the Sun</button></div>
+  <h2>Cause trouble</h2>
+  <div class="stack"><button id="bump">Hit it with debris</button><button id="blind">Blind star tracker for 20 s</button></div>
+  <h2>Break a thruster (the software is not told)</h2><div id="jets"></div>
+  <h2>Speed</h2><div class="row" id="speeds"></div>
+  <button id="restart" style="width:100%;margin-top:14px">Release again</button>
+</section>
+<div id="note" role="status">Drag to look around, scroll to zoom</div>
+<script type="module" src="view.js"></script>
+</html>

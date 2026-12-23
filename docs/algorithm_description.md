@@ -25,7 +25,7 @@ with 2×10⁻⁵ rad/s of noise and a constant offset the software does not know
 commands.
 
 1. **Screen.** A measurement that is not finite, or a tracker solution marked invalid, is
-   not used.
+   not used. The same goes for a corrupted command from the ground.
 2. **Navigate** (`navigation.jl`). A multiplicative extended Kalman filter with six states:
    three for attitude error, three for gyro bias. The gyro carries the attitude forward; the
    star tracker, first moved forward by its known delay, corrects both.
@@ -50,6 +50,9 @@ commands.
 
 Slew, Settle and Hold go to Safe when the star tracker is lost. Spinning faster than 6°/s
 returns to Detumble.
+
+The ground can send a new target in any cycle. Slew, Settle and Hold then return to Detumble,
+so the craft comes to rest before it plans the next turn. Detumble and Safe finish first.
 
 ### Sharing torque among jets that only push
 
