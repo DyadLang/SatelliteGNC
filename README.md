@@ -2,27 +2,29 @@
 
 <img src="./assets/icon.svg" width="96" align="right"/>
 
-A small satellite has to turn and point somewhere new — 20° of roll, 10° of
-pitch and 30° of yaw, all at once — then stop dead on target without
-overshooting.
+A small geostationary satellite has just been released and is tumbling. Its flight
+software has to stop the spin, turn it to face its target and hold it there, using
+eight small thrusters that can only push.
 
-Stopping cleanly means knowing how fast the craft is already turning. The only
-sensor aboard reports which way it points, not how fast it moves. A Luenberger
-observer fills that gap. It runs a small model of the craft alongside the real
-one, nudging that model into agreement with each new star-tracker reading, so
-the controller can damp a spin rate nobody ever measures.
+The flight software here is a program you could load on a spacecraft, tested against
+a simulation it cannot see into:
 
-The manoeuvre ships twice. The first version applies turning force directly, as
-an ideal actuator would. The second flies a 400 km orbit and steers with eight
-fixed thrusters that can each only push one way, so the commanded turn has to be
-shared out across them.
+- **The simulated satellite** is a Dyad model: orbit, tumbling, sunlight pushing on the
+  panels, thrusters with a shortest possible pulse, and sensors with noise and offsets.
+- **The flight software** is a small, separate Julia package that runs ten times a second.
+  It compiles to a 1.9 MB C library.
+- **The requirements** are code too. Each one is checked on a thousand randomly varied
+  satellites.
 
-Comparing the two is the point of the demo: how closely each tracks, how much
-authority the thrusters have, and what leaks into the orbit.
+The simulation can fly the Julia source, the compiled library or a separate process. All
+three give identical results, down to the last bit.
 
 Built with [Dyad](https://help.juliahub.com/dyad).
 
-![Closed-loop repointing maneuver: attitude cube, Euler angles vs. references, observer rate estimates](./full_gnc_maneuver.gif)
+![Angle from target, turn rate, gyro offset error and propellant over the 80 s mission](./docs/images/mission.png)
+
+The spin is stopped in 4 s, the turn is flown at a steady 2°/s, and the craft is on
+station 36 s after release, having used under 5 g of propellant.
 
 ## Get this demo
 
@@ -39,94 +41,124 @@ cd SatelliteGNC
 Open the cloned folder in VS Code with the
 [Dyad extension](https://help.juliahub.com/dyad/dev/getting_started/).
 
-## Models
+## Start with the simple loop
 
-The following Dyad models are defined in the `dyad/` directory:
+`TestFullGNCSim` flies the same kind of turn with ideal torque and no timing, noise or
+thrusters. It shows guidance, navigation and control as four blocks:
 
-- **`SatelliteBody`** (`satellite_body.dyad`) — Rigid-body rotational plant:
-  Euler's equations on
-  principal axes (`Ixx, Iyy, Izz = 10, 8, 6 kg·m²`) with 3-2-1 Euler-angle
-  kinematics. The
-  gyroscopic cross-coupling terms are retained, so multi-axis slews see the real
-  coupling.
+![Profile, controller, spacecraft and observer](./docs/layout/TestFullGNC.png)
 
-- **`SatelliteBody6DOF`** (`satellite_body_6dof.dyad`) — The same rotational
-  dynamics plus two-body
-  Keplerian translation in ECI (`m = 4 kg`), body-frame thrust rotated into ECI,
-  and gravity-gradient
-  torque from the orbital position. 12 states.
+![The ideal-torque maneuver](./full_gnc_maneuver.gif)
 
-- **`TrapezoidalProfile`** (`trajectory_profile.dyad`) — Single-axis slew
-  reference: accelerate at
-  `a_max`, coast at `w_max`, decelerate to rest. It emits angle, rate, and
-  acceleration references;
-  the latter two drive rate-error damping and torque feedforward. The
-  closed-loop assemblies run
-  three of these at `w_max = 0.0349 rad/s` (2°/s) and `a_max = 0.00873 rad/s²`
-  (0.5°/s²).
+A Luenberger observer estimates how fast the craft turns by running a small model of it
+beside the real one, so the controller can damp a spin nobody measures.
+[`notes.md`](./notes.md) explains the design.
 
-- **`AttitudeController`** (`attitude_controller.dyad`) — Per-axis PD with
-  inertia feedforward,
-  `τ = -Kp·(θ_meas - θ_ref) - Kd·(ω̂ - ω_ref) + I·α_ref`. Gains `Kp = 5, 4, 3`
-  and `Kd = 20, 16, 12`
-  put every axis at `ωn = 0.707 rad/s`, `ζ = 1.41`.
+## The full mission
 
-- **`LuenbergerObserver`** (`observer.dyad`) — Estimates body rates from angle
-  measurements and the
-  known applied torques, using a linearized single-axis copy of the plant.
-  Double poles per axis at
-  `-p` with `p = 2 rad/s`, giving `La = 2p` and `Lw = p²·I`.
+`GeoAcquisition` runs `GeoMission`:
 
-- **`ReactionJet`** (`reaction_jet.dyad`) — One bipropellant thruster at
-  body-frame position `r` with
-  direction `d̂`: `F = cmd·F_max·d̂` and `τ = r × F`, with `cmd` clamped to
-  `[-1, 1]`.
+![Sensors, flight computer, valves, thrusters and spacecraft](./docs/layout/GeoMission.png)
 
-- **`ThrusterAllocator`** (`thruster_allocator.dyad`) — Maps commanded body
-  forces and torques onto
-  eight jet commands through the [pseudoinverse](https://en.wikipedia.org/wiki/Moore%E2%80%93Penrose_inverse) of the 6×8 configuration matrix — the share-out that meets the demand with the least total thrust.
-  The matrix has rank
-  6, so the cluster is fully 6-DOF controllable with two redundant directions.
+| Component | What it models |
+|---|---|
+| `Spacecraft` | 60 kg body in geostationary orbit, attitude as a quaternion, gravity-gradient torque |
+| `SolarPressure` | force and torque from sunlight |
+| `ThrusterCluster`, `Thruster` | eight one-way 0.5 N jets, valve pulses, propellant |
+| `SkyView`, `StarTracker` | attitude 10 times a second; blinded by fast spin or an outage |
+| `Gyro` | turn rate with noise and an unknown offset |
+| `SignalSampler`, `SignalHold` | the crossings between continuous time and the 10 Hz clock |
+| `FlightComputer` | calls the flight software once a cycle |
 
-Two closed-loop assemblies fly that maneuver. Both run the same chain for 40 s —
-three slew profiles
-→ controller → plant, with the observer closing the rate loop — and differ only
-in how the commanded
-torque reaches the spacecraft:
+```julia
+using SatelliteGNC
+using SatelliteGNC: Simulator, fly, disperse, verify
 
-| Model | Analysis | Actuation | Plant |
-|---|---|---|---|
-| `TestFullGNC` (`full_gnc.dyad`) | `TestFullGNCSim` | Ideal torque, applied directly | `SatelliteBody`, attitude only |
-| `TestFullGNC6DOF` (`full_gnc_6dof.dyad`) | `TestFullGNC6DOFSim` | `ThrusterAllocator` → 8 × `ReactionJet`, `F_max = 0.5 N` | `SatelliteBody6DOF`, 400 km circular orbit |
+sim = Simulator(duration = 160.0)               # compiles the model once
+verify(fly(sim))                                # the nominal satellite
+verify(fly(sim, disperse(7)))                   # random satellite number 7
+verify(fly(sim; outage = (15.0, 35.0)))         # star tracker blind for 20 s
+```
 
-Each component file also defines its own standalone analysis — open-loop and
-closed-loop plant
-checks, one-orbit propagation, a single jet, the allocator-plus-jets cluster —
-runnable the same way.
-None of them declare `tests` metadata, so `Pkg.test()` currently asserts
-nothing.
+## The flight software
 
-## Running Experiments
+`flight/` is its own package, `GNCFlight`, that depends on neither Dyad nor the simulation.
+One pure function does everything:
 
-`scripts/analysis-notebook.ipynb` loads the library through `DyadOrchestrator`
-and runs any analysis in it. Set `analysis_name` to one of the names listed by
-the `list_analyses` cell, then run the cells. The two full maneuvers are
-`"TestFullGNCSim"` and `"TestFullGNC6DOFSim"`.
+```julia
+state, output = gnc_step(config, state, input)
+```
 
-## Further Reading
+The state holds all of its memory, so saving the state saves the software. Each cycle it
+rejects bad measurements, estimates attitude and gyro offset with a Kalman filter, picks a
+mode (detumble, slew, settle, hold or safe), computes the torque and shares it among
+the eight jets.
 
-- [`notes.md`](./notes.md) — Architecture of the 3-DOF loop:
-  - the plant equations
-  - why the slew reference has the shape it does
-  - where the observer poles go, and the separation-principle argument for
-    putting them there
-  - what each of the three controller terms contributes
-  - the closed-loop performance recorded at the shipped defaults
-- [`docs/algorithm_description.md`](./docs/algorithm_description.md) —
-  Per-component specification:
-  I/O tables, equations, literature references, and the test plan behind each
-  component's tests.
+JET and AllocCheck verify that it has no type errors or run-time dispatch, and that it
+allocates no memory unless it throws an error.
 
+To compile it and fly the result (this step needs a stock Julia, not Dyad's):
+
+```sh
+julia +release flight/build/build.jl
+```
+
+```julia
+Simulator(backend = "library")     # the compiled library, inside the simulation
+Simulator(backend = "process")     # a C program running it, connected by pipes
+```
+
+The `process` option is software-in-the-loop testing. It is not a hardware test: it
+runs on your computer, not on a flight processor.
+
+## Results
+
+`julia +dyad-3.6.0 --project=. scripts/monte_carlo.jl 1000 6 library` varies mass,
+inertia, thruster strength and alignment, sensor noise, gyro offset, sunlight and the
+tumble at release.
+All 1000 cases met every requirement:
+
+| Requirement | Limit | Median | Worst | Worst case | Failures |
+|---|---:|---:|---:|---:|---:|
+| Time from release to on station | 150 s | 76.8 | 102 | 505 | 0 |
+| Pointing error on station | 0.1 deg | 0.0193 | 0.0395 | 528 | 0 |
+| Residual rate on station | 0.05 deg/s | 0.0219 | 0.0351 | 401 | 0 |
+| Distance from the planned path while slewing | 0.5 deg | 0.0555 | 0.175 | 622 | 0 |
+| Attitude estimate error on station | 0.02 deg | 0.00239 | 0.00389 | 72 | 0 |
+| Propellant used | 20 g | 3.54 | 5.94 | 328 | 0 |
+
+| Check | Result |
+|---|---|
+| Julia, library and separate process | identical telemetry and motion, nominal and with an outage |
+| x86 with and without fused multiply-add, and ARM64 (emulated) | identical output over 800 recorded cycles |
+| One flight software cycle, on a desktop CPU | under 1 µs typical, 22 µs worst; a cycle lasts 100 ms |
+| Simulation speed | an 80 s mission in about 0.1 s, once compiled |
+
+A failed case is reproducible from its number alone.
+
+## Limits
+
+- The craft is rigid: no flexing panels or sloshing propellant.
+- Thrusters open and close instantly, and their force is averaged over each 0.1 s cycle.
+- The software points the craft; it does not control the orbit.
+- Timing was measured on a desktop computer. Emulated ARM shows the same results but
+  says nothing about speed.
+
+## Tests
+
+`Pkg.test()` checks the simple models against known answers, then flies the nominal, varied
+and outage missions. If the library has been built it also checks that the compiled
+versions match. The flight package has its own tests. CI runs both, and a
+1000-case campaign every night.
+
+## Further reading
+
+- [`docs/algorithm_description.md`](./docs/algorithm_description.md): the equations and
+  numbers behind each part of the flight software
+- [`notes.md`](./notes.md): the simple loop
+- [`docs/layout/LAYOUT_NOTES.md`](./docs/layout/LAYOUT_NOTES.md): how the diagrams are laid out
+- The approach follows Nik Descher's JuliaCon 2026 talk,
+  [From Design to Orbit: Julia-Powered GNC for GEO Satellites](https://www.youtube.com/watch?v=i4ZV06SoTcM)
 
 ## Dyad 3.6 validation
 
