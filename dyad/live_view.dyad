@@ -1,0 +1,20 @@
+"""
+Fly a mission in real time and show it in a tab where it can be disturbed.
+
+Run it from Dyad Studio like any other analysis. The Julia side is `src/live_view.jl`.
+"""
+partial analysis LiveViewAnalysis
+  extends Analysis
+  "The mission to fly"
+  model::Dyad.EmptyComponent = Dyad.EmptyComponent()
+  "Simulated seconds per real second at the start"
+  parameter speed::Real = 5.0
+  "Port the view is served on, to this computer only"
+  parameter port::Integer = 8321
+end
+
+"Watch the flight software fly the satellite, and disturb it."
+analysis FlyLive
+  extends LiveViewAnalysis()
+  model = GeoMission(backend = "generated") {}
+end

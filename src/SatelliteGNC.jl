@@ -7,7 +7,8 @@ using LinearAlgebra: cross, norm, normalize
 using Random: AbstractRNG, Xoshiro
 using StaticArrays: SVector
 using Base.Libc: Libdl
-import DiscreteComponents, SynchToolkit
+using Sockets: Sockets, @ip_str, accept, listenany
+import DiscreteComponents, DyadInterface, SynchToolkit
 using DiscreteComponents: hold, sample
 using ModelingToolkit: t_nounits
 
@@ -18,6 +19,7 @@ include("mission_types.jl")
 include("spacecraft_layout.jl")
 include("generated_flight.jl")
 include("flight_computer.jl")
+include("live_view_spec.jl")
 
 include("../generated/module.jl")
 
@@ -25,5 +27,6 @@ include("simulate.jl")
 include("dispersions.jl")
 include("requirements.jl")
 include("live.jl")
+include("live_view.jl")
 
 end

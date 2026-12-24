@@ -115,7 +115,7 @@ events.addEventListener('setup', e => {
   const s = JSON.parse(e.data); buildJets(s.mounts, s.directions);
   $('who').textContent = 'Flown by C code generated from the Dyad model';
 });
-events.onerror = () => note('Lost contact with the simulation. Start scripts/fly_live.jl again; this page reconnects by itself.');
+events.onerror = () => note('Lost contact with the simulation. Start it again; this page reconnects by itself.');
 events.onmessage = e => {
   const s = JSON.parse(e.data), at = performance.now();
   if (state && s.t < state.t) { history = []; state = null; }

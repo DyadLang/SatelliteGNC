@@ -115,6 +115,37 @@ function write_trace(path, source)
     path
 end
 
+"The C compiler to run: `CC` if it is set, otherwise the first one found."
+function c_compiler()
+    names = haskey(ENV, "CC") ? [ENV["CC"]] : Sys.iswindows() ? ["cc", "gcc", "clang"] : ["cc"]
+    found = findfirst(name -> !isnothing(Sys.which(first(split(name)))), names)
+    isnothing(found) && error("""no C compiler found (looked for $(join(names, ", "))). \
+        Install one, set CC, or fly the Dyad blocks instead with `backend = "model"`.""")
+    compiler = Cmd(String.(split(names[found])))
+    Sys.iswindows() ? with_own_libraries(compiler) : compiler
+end
+
+"""
+Make a Windows compiler find its own DLLs before Julia's. Julia ships an older
+`libwinpthread-1.dll`, and with that one a recent gcc stops with "clock_gettime64 could
+not be located".
+"""
+function with_own_libraries(compiler)
+    folders = [dirname(Sys.which(first(compiler)))]
+    # The compiler on the path may be a link to one elsewhere, so ask where its parts are:
+    # <root>/libexec/gcc/<target>/<version>/cc1.exe, with the DLLs in <root>/bin.
+    part = try
+        normpath(readchomp(`$compiler -print-prog-name=cc1`))
+    catch
+        ""
+    end
+    if isabspath(part)
+        root = foldl((path, _) -> dirname(path), 1:5; init = part)
+        push!(folders, joinpath(root, "bin"))
+    end
+    addenv(compiler, "PATH" => join([folders; ENV["PATH"]], ';'))
+end
+
 """
     compile_flight_code(library = generated_library(); source = GENERATED_CODE, flags = ``)
 
@@ -124,12 +155,11 @@ Julia: only the C library and its math functions.
 function compile_flight_code(library = generated_library(); source = GENERATED_CODE, flags = ``)
     mkpath(dirname(library))
     files = joinpath.(source, ["gnc.c", "gnc_config.c"])
-    partial = tempname(dirname(library))        # several workers may compile at once
-    compiler = split(get(ENV, "CC", "cc"))
-    isnothing(Sys.which(first(compiler))) && error("""no C compiler `$(first(compiler))` found. \
-        Install one, set CC, or fly the Dyad blocks instead with `backend = "model"`.""")
+    # Several workers may compile at once. Without an extension, gcc on Windows adds `.exe`.
+    partial = "$(tempname(dirname(library))).$(Libdl.dlext)"
+    platform = Sys.iswindows() ? `-static` : `-fPIC`
     # Without -ffp-contract=off the compiler may round differently from the Dyad model.
-    run(`$compiler -std=c11 -O2 -ffp-contract=off -fno-fast-math -shared -fPIC
+    run(`$(c_compiler()) -std=c11 -O2 -ffp-contract=off -fno-fast-math -shared $platform
         -I$source $flags $files -o $partial -lm`)
     mv(partial, library; force = true)
     library
