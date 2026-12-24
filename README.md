@@ -79,16 +79,20 @@ verify(fly(sim; outage = (15.0, 35.0)))         # star tracker blind for 20 s
 
 ## Fly it live
 
-```sh
-julia +dyad-3.6.0 --project=. scripts/fly_live.jl
-```
+In Dyad Studio, run the `FlyLive` analysis. It opens the live view in a tab. The first run
+takes longer, because it compiles the model.
 
-Then open <http://localhost:8321>. The Dyad satellite is the environment, and the generated
-C code flies it. In the browser you can:
+The Dyad satellite is the environment, and the generated C code flies it. You can:
 
 - click anywhere, Earth or the Sun to point the antenna there;
 - hit the satellite with debris, or blind its star tracker;
 - break thrusters, which the software is not told about.
+
+To use a browser instead, run this and open <http://localhost:8321>:
+
+```sh
+julia +dyad-3.6.0 --project=. scripts/fly_live.jl
+```
 
 The page only draws and sends commands, and the server accepts connections from your own
 computer only. If you work on a remote machine, forward port 8321.
