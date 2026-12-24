@@ -1,6 +1,6 @@
 ```@cardmeta
 Title = "Satellite GNC — flight software from design to compiled library"
-Description = "A geostationary satellite stops tumbling and points at its target, flown by compiled Julia flight software."
+Description = "A geostationary satellite stops tumbling and points at its target, flown by C code generated from its Dyad model."
 Tags = ["aerospace", "control", "state-estimation"]
 Cover = "assets/icon.svg"
 ```

@@ -20,25 +20,22 @@ flown in the simulation, and checked against the blocks it came from:
 - **The requirements** are code too. Each one is checked on a thousand randomly varied
   satellites.
 
-Whether the simulation flies the Dyad blocks or the C, the satellite follows the same path,
-down to the last bit.
-
 Built with [Dyad](https://help.juliahub.com/dyad).
 
-## Get this demo
+## Getting started
 
-This demo is part of the [DyadDemos](https://github.com/DyadLang/DyadDemos) collection.
-Get it on its own with:
+1. [Download and install Dyad Studio](https://juliahub.com/products/dyad-download), then sign
+   in with a free JuliaHub account.
+2. Get this demo, which is also part of the [DyadDemos](https://github.com/DyadLang/DyadDemos)
+   collection:
 
-```sh
-git clone https://github.com/DyadLang/SatelliteGNC.git
-cd SatelliteGNC
-```
+   ```sh
+   git clone https://github.com/DyadLang/SatelliteGNC.git
+   ```
 
-## Getting Started
+3. Open the `SatelliteGNC` folder in Dyad Studio. This demo needs Dyad 3.6.
 
-Open the cloned folder in VS Code with the
-[Dyad extension](https://help.juliahub.com/dyad/dev/getting_started/).
+For a quick tour first, download the [slides](./docs/demo-deck.html) and open them in a browser.
 
 ## Start with the simple loop
 
@@ -46,8 +43,6 @@ Open the cloned folder in VS Code with the
 thrusters. It shows guidance, navigation and control as four blocks:
 
 ![Profile, controller, spacecraft and observer](./docs/layout/TestFullGNC.png)
-
-![The ideal-torque maneuver](./full_gnc_maneuver.gif)
 
 A Luenberger observer estimates how fast the craft turns by running a small model of it
 beside the real one, so the controller can damp a spin nobody measures.
@@ -84,16 +79,20 @@ verify(fly(sim; outage = (15.0, 35.0)))         # star tracker blind for 20 s
 
 ## Fly it live
 
-```sh
-julia +dyad-3.6.0 --project=. scripts/fly_live.jl
-```
+In Dyad Studio, run the `FlyLive` analysis. It opens the live view in a tab. The first run
+takes longer, because it compiles the model.
 
-Then open <http://localhost:8321>. The Dyad satellite is the environment, and the generated
-C code flies it. You need a C compiler (`cc`). In the browser you can:
+The Dyad satellite is the environment, and the generated C code flies it. You can:
 
 - click anywhere, Earth or the Sun to point the antenna there;
 - hit the satellite with debris, or blind its star tracker;
 - break thrusters, which the software is not told about.
+
+To use a browser instead, run this and open <http://localhost:8321>:
+
+```sh
+julia +dyad-3.6.0 --project=. scripts/fly_live.jl
+```
 
 The page only draws and sends commands, and the server accepts connections from your own
 computer only. If you work on a remote machine, forward port 8321.
@@ -118,7 +117,8 @@ is a 57 kB library that needs no Julia, and it remembers everything in one struc
 [`trace.csv`](./flight/generated/trace.csv) gives the C line, the component and the Dyad source
 line for each. Parameters keep their Dyad names: `control.Kp` becomes `control_Kp`.
 
-**Checking it.** The same mission can fly either one. Flying the C needs a C compiler (`cc`):
+**Checking it.** The same mission can fly either one. Flying the C, here or in the live
+view, needs a C compiler (`cc`):
 
 ```julia
 Simulator(backend = "model")       # the Dyad blocks: model-in-the-loop
@@ -131,7 +131,6 @@ Simulator(backend = "generated")   # the C made from them: software-in-the-loop 
 | Satellite's path with either one flying | identical to the last bit |
 | Generated C built by gcc, clang and for ARM64 (emulated) | identical over 6600 cycles |
 | Thruster pulses, added up from the jet positions | give the torque asked for, and no net force |
-| Requirements, with the generated C flying | met in all 1000 varied missions |
 | Lines of the C step function run by these checks | all 791 |
 | MISRA C:2012, checked with cppcheck | 25 findings, listed below |
 | Committed C against a fresh export | identical |
@@ -139,9 +138,6 @@ Simulator(backend = "generated")   # the C made from them: software-in-the-loop 
 `scripts/check_flight_code.jl` measures the coverage and lists the MISRA findings. 24 are
 rule 14.4, conditions the checker does not recognise as Boolean. The other is rule 8.7, about
 the default parameters being visible to other files. None has been formally justified.
-
-This is software-in-the-loop testing on a desktop computer. It is not a test on a flight
-processor, and neither the C nor the tool that writes it has been qualified for flight.
 
 ## Results
 
@@ -178,8 +174,8 @@ A failed case is reproducible from its number alone.
 - The craft is rigid: no flexing panels or sloshing propellant.
 - Thrusters open and close instantly, and their force is averaged over each 0.1 s cycle.
 - The software points the craft; it does not control the orbit.
-- Timing was measured on a desktop computer. Emulated ARM shows the same results but
-  says nothing about speed.
+- All testing and timing was on a desktop computer, not a flight processor. Neither the C nor
+  the tool that writes it has been qualified for flight.
 
 ## Tests
 
@@ -196,12 +192,7 @@ blocks, and checks that the jets deliver the torque requested. CI runs these tes
 - The live view uses [three.js](https://threejs.org) (MIT) and coastlines from
   [Natural Earth](https://www.naturalearthdata.com) (public domain)
 - [`docs/layout/LAYOUT_NOTES.md`](./docs/layout/LAYOUT_NOTES.md): how the diagrams are laid out
+- [Dyad 3.6 validation report](./docs/upgrade-3.6-validation.md): versions, checks and the
+  comparison with 3.5
 - The approach follows Nik Descher's JuliaCon 2026 talk,
   [From Design to Orbit: Julia-Powered GNC for GEO Satellites](https://www.youtube.com/watch?v=i4ZV06SoTcM)
-
-## Dyad 3.6 validation
-
-The project targets the `dyad-3.6.0` Julia distribution (Julia 1.13.4) and the Dyad 3.6.0
-CLI. See the [3.6 upgrade validation report](docs/upgrade-3.6-validation.md) for toolchain
-pins, executed checks and numerical comparisons against 3.5. The earlier
-[3.5 report](docs/upgrade-3.5-validation.md) is kept as a historical record.
